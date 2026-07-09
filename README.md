@@ -1,5 +1,13 @@
 # IronMan Training Manager
 
+![Status](https://img.shields.io/badge/status-in%20sviluppo%20attivo-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![AI](https://img.shields.io/badge/AI-Ollama%20(gratuita)-orange)
+
+> **Progetto in sviluppo attivo** — nuove funzionalita vengono aggiunte regolarmente.
+> Contributi, segnalazioni e idee sono benvenuti!
+
 **Coach virtuale 360° per atleti endurance** — triathlon, maratona, ciclismo, nuoto, forza e benessere.
 
 Pianificazione intelligente degli allenamenti con AI, monitoraggio del carico (TSS/CTL/ATL/TSB), libreria esercizi con video, nutrizione, diario e mappa muscolare anatomica.
@@ -48,7 +56,7 @@ Ollama si avvia automaticamente. Nessun account, nessuna API key.
 ### 2. Clona e configura
 
 ```bash
-git clone https://github.com/Roberto-Astesani/IronMan.git
+git clone https://github.com/robertoastesani-svg/IronMan.git
 cd IronMan
 python -m venv .venv
 source .venv/bin/activate   # Linux/macOS
