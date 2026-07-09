@@ -1,0 +1,526 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Coach Virtuale{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block top_actions %}
+<a href="/diary/" class="btn btn-sm btn-outline-primary">
+  <i class="bi bi-pencil-square me-1"></i>Check-in giornaliero
+</a>
+<a href="/activities/new" class="btn btn-sm btn-primary">
+  <i class="bi bi-plus-lg me-1"></i>Nuova attività
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.hs-ring { position:relative;width:120px;height:120px;flex-shrink:0; }
+.hs-ring svg { transform:rotate(-90deg); }
+.hs-ring .hs-val { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center; }
+.kpi-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.kpi-card .kpi-icon { font-size:1.5rem;margin-bottom:.3rem; }
+.kpi-card .kpi-val { font-size:1.5rem;font-weight:700;line-height:1.1; }
+.kpi-card .kpi-lbl { font-size:.72rem;color:#6b7280;margin-top:.15rem; }
+.kpi-bar { height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:.5rem; }
+.kpi-bar-fill { height:100%;border-radius:2px;transition:width .4s; }
+.session-card { background:#0f172a;border-radius:8px;border:1px solid rgba(255,255,255,.06);padding:.75rem 1rem;margin-bottom:.4rem; }
+.activity-row { background:#1e293b;border-radius:8px;padding:.5rem .9rem;border:1px solid rgba(255,255,255,.05);font-size:.8rem;margin-bottom:3px; }
+.tag { display:inline-block;padding:2px 8px;border-radius:20px;font-size:.65rem;font-weight:600; }
+
+/* ── Esercizi da svolgere (guida esecuzione + video) ─────────────────── */
+.ex-item { background:#111827;border:1px solid #1e293b;border-radius:8px;margin-bottom:5px;overflow:hidden; }
+.ex-item > summary { list-style:none;cursor:pointer;display:flex;align-items:center;gap:.5rem;padding:.55rem .7rem;user-select:none; }
+.ex-item > summary::-webkit-details-marker { display:none; }
+.ex-item .ex-cat { font-size:.56rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:#374151;border-radius:4px;padding:2px 6px;flex-shrink:0; }
+.ex-item .ex-cat-strength { background:#b45309; } .ex-item .ex-cat-core { background:#0891b2; }
+.ex-item .ex-cat-mobility { background:#059669; } .ex-item .ex-cat-cardio { background:#dc2626; }
+.ex-item .ex-name { font-size:.86rem;font-weight:600;color:#e2e8f0;flex:1;min-width:0; }
+.ex-item .ex-reps { font-size:.72rem;color:#9ca3af;flex-shrink:0; }
+.ex-item .ex-chev { font-size:.7rem;color:#475569;transition:transform .2s;flex-shrink:0; }
+.ex-item[open] .ex-chev { transform:rotate(180deg); }
+.ex-item .ex-body { padding:.1rem .8rem .75rem;border-top:1px solid #1e293b; }
+.ex-item .ex-musc { font-size:.72rem;color:#64748b;margin:.5rem 0; }
+.ex-item .ex-desc { font-size:.8rem;color:#cbd5e1;line-height:1.6;white-space:pre-line;margin-bottom:.5rem; }
+.ex-item .ex-cue { font-size:.75rem;color:#94a3b8;background:#0f172a;border-left:3px solid #f59e0b;border-radius:0 6px 6px 0;padding:.4rem .6rem;margin-bottom:.4rem;white-space:pre-line; }
+.ex-item .ex-cue.ex-var { border-left-color:#06b6d4; }
+.ex-item .ex-cue strong { color:#fbbf24; } .ex-item .ex-cue.ex-var strong { color:#67e8f9; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── BANNER OBIETTIVO ─────────────────────────────────────────────────────── #}
+{% set goal_emoji = goal_info[0] %}
+{% set goal_name  = goal_info[1] %}
+<div class="p-3 mb-4 rounded-3 d-flex align-items-center gap-3 flex-wrap"
+     style="background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.25)">
+  <span style="font-size:1.8rem">{{ goal_emoji }}</span>
+  <div class="flex-grow-1">
+    <div class="text-white fw-bold">
+      {% if user.goal_event_name %}{{ user.goal_event_name }}{% else %}{{ goal_name }}{% endif %}
+    </div>
+    {% if user.goal_custom_description %}
+    <div class="text-secondary" style="font-size:.8rem">{{ user.goal_custom_description }}</div>
+    {% endif %}
+  </div>
+  {% if days_to_goal is not none %}
+  <div class="text-end">
+    <div style="font-size:2rem;font-weight:800;color:#a78bfa;line-height:1">{{ days_to_goal }}</div>
+    <div style="font-size:.7rem;color:#6b7280">giorni all'evento</div>
+  </div>
+  {% endif %}
+  {% if not user.goal_event_type %}
+  <a href="/users/profile" class="btn btn-sm btn-outline-secondary ms-auto">
+    <i class="bi bi-gear me-1"></i>Imposta obiettivo
+  </a>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+
+  {# ── COLONNA SINISTRA: health score + KPI ─────────────────────────────────── #}
+  <div class="col-lg-4">
+
+    {# Health Score Card #}
+    <div class="kpi-card mb-4 d-flex align-items-center gap-3">
+      <div class="hs-ring">
+        {% set score = health.total if health.total is not none else 0 %}
+        {% set circ = 339.3 %}
+        {% set filled = (score / 100 * circ) | round(1) %}
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="12"/>
+          <circle cx="60" cy="60" r="54" fill="none"
+                  stroke="{{ health_color }}" stroke-width="12"
+                  stroke-dasharray="{{ filled }} {{ circ }}"
+                  stroke-linecap="round"/>
+        </svg>
+        <div class="hs-val">
+          {% if health.total is not none %}
+          <div style="font-size:1.7rem;font-weight:800;color:{{ health_color }}">{{ health.total }}</div>
+          <div style="font-size:.6rem;color:#6b7280;margin-top:-2px">/ 100</div>
+          {% else %}
+          <div style="font-size:1rem;color:#6b7280">—</div>
+          {% endif %}
+        </div>
+      </div>
+      <div>
+        <div class="text-white fw-bold" style="font-size:1.1rem">Health Score</div>
+        <div style="font-size:.85rem;color:{{ health_color }}">{{ health_label }}</div>
+        <div class="mt-2" style="font-size:.7rem;color:#6b7280">
+          {% if not today_log %}
+          <a href="/diary/" class="text-info text-decoration-none">
+            <i class="bi bi-pencil-square me-1"></i>Compila il check-in
+          </a>
+          {% else %}
+          Aggiornato oggi
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# KPI Salute: 6 metriche in griglia 2x3 #}
+    <div class="row g-2 mb-4">
+
+      {# Sonno #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">😴</div>
+          <div class="kpi-val" style="color:#3b82f6">
+            {{ today_log.sleep_hours | string + 'h' if today_log and today_log.sleep_hours else '—' }}
+          </div>
+          <div class="kpi-lbl">Sonno</div>
+          {% if today_log and today_log.sleep_hours %}
+          <div class="kpi-bar mt-2">
+            <div class="kpi-bar-fill" style="width:{{ [(today_log.sleep_hours/9*100),100]|min|int }}%;background:#3b82f6"></div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Energia #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">⚡</div>
+          <div class="kpi-val" style="color:#f59e0b">
+            {{ today_log.energy_level | string + '/10' if today_log and today_log.energy_level else '—' }}
+          </div>
+          <div class="kpi-lbl">Energia</div>
+          {% if today_log and today_log.energy_level %}
+          <div class="kpi-bar mt-2">
+            <div class="kpi-bar-fill" style="width:{{ today_log.energy_level*10 }}%;background:#f59e0b"></div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Stress #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">🧘</div>
+          <div class="kpi-val" style="color:{% if today_log and today_log.stress_level %}{% if today_log.stress_level <= 3 %}#10b981{% elif today_log.stress_level <= 6 %}#f59e0b{% else %}#ef4444{% endif %}{% else %}#6b7280{% endif %}">
+            {{ today_log.stress_level | string + '/10' if today_log and today_log.stress_level else '—' }}
+          </div>
+          <div class="kpi-lbl">Stress</div>
+          {% if today_log and today_log.stress_level %}
+          <div class="kpi-bar mt-2">
+            <div class="kpi-bar-fill" style="width:{{ today_log.stress_level*10 }}%;background:{% if today_log.stress_level <= 3 %}#10b981{% elif today_log.stress_level <= 6 %}#f59e0b{% else %}#ef4444{% endif %}"></div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Idratazione #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">💧</div>
+          <div class="kpi-val" style="color:#22d3ee">
+            {% if today_log and today_log.hydration_glasses %}
+            {{ today_log.hydration_glasses }}<span style="font-size:.9rem;color:#6b7280"> bic.</span>
+            {% else %}—{% endif %}
+          </div>
+          <div class="kpi-lbl">Idratazione</div>
+          {% if today_log and today_log.hydration_glasses %}
+          <div class="kpi-bar mt-2">
+            <div class="kpi-bar-fill" style="width:{{ [(today_log.hydration_glasses/8*100),100]|min|int }}%;background:#22d3ee"></div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Peso #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">⚖️</div>
+          <div class="kpi-val" style="color:#a78bfa">
+            {{ today_log.body_weight | string + ' kg' if today_log and today_log.body_weight else '—' }}
+          </div>
+          <div class="kpi-lbl">Peso</div>
+        </div>
+      </div>
+
+      {# Attività settimana #}
+      <div class="col-6">
+        <div class="kpi-card text-center">
+          <div class="kpi-icon">🏃</div>
+          <div class="kpi-val" style="color:#10b981">{{ acts_7d_count }}</div>
+          <div class="kpi-lbl">Attività (7gg)</div>
+          <div class="kpi-bar mt-2">
+            <div class="kpi-bar-fill" style="width:{{ [acts_7d_count/5*100, 100]|min|int }}%;background:#10b981"></div>
+          </div>
+        </div>
+      </div>
+
+      {# Calorie oggi — card larga #}
+      <div class="col-12">
+        <a href="/nutrition/" class="text-decoration-none">
+        <div class="kpi-card d-flex align-items-center gap-3">
+          <div style="font-size:1.5rem">🍽️</div>
+          <div class="flex-grow-1">
+            <div class="d-flex justify-content-between align-items-baseline">
+              <span class="kpi-lbl" style="font-size:.72rem;color:#6b7280">Calorie oggi</span>
+              <span style="font-size:.95rem;font-weight:700;color:#e5e7eb">
+                {{ kcal_today }}{% if kcal_target %} <span style="color:#6b7280;font-weight:400">/ {{ kcal_target }} kcal</span>{% endif %}
+              </span>
+            </div>
+            <div class="kpi-bar mt-1">
+              {% set kpct = ((kcal_today / kcal_target * 100) | int) if kcal_target else 0 %}
+              <div class="kpi-bar-fill" style="width:{{ [kpct, 100] | min }}%;background:{% if kcal_target and kcal_today > kcal_target * 1.1 %}#ef4444{% elif kcal_target and kcal_today >= kcal_target * 0.9 %}#10b981{% else %}#22d3ee{% endif %}"></div>
+            </div>
+          </div>
+        </div>
+        </a>
+      </div>
+
+    </div>{# /row KPI #}
+
+    {# Stretching badge #}
+    {% if today_log %}
+    <div class="d-flex gap-2 mb-4">
+      <span class="tag {% if today_log.stretching_done %}text-white{% else %}text-secondary{% endif %}"
+            style="background:{% if today_log.stretching_done %}rgba(16,185,129,.2);border:1px solid rgba(16,185,129,.4){% else %}rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08){% endif %}">
+        🤸 Stretching {% if today_log.stretching_done %}fatto ✓{% else %}non registrato{% endif %}
+      </span>
+      {% if today_log.steps_count %}
+      <span class="tag text-white" style="background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3)">
+        🚶 {{ "{:,}".format(today_log.steps_count) }} passi
+      </span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+  </div>{# /col-lg-4 #}
+
+  {# ── COLONNA DESTRA: piano, trend, attività ────────────────────────────────── #}
+  <div class="col-lg-8">
+
+    {# Sessioni di oggi #}
+    <div class="kpi-card mb-4">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <strong class="text-white">
+          <i class="bi bi-calendar-check text-primary me-2"></i>
+          Piano di oggi – {{ today.strftime('%A %d %B') }}
+        </strong>
+        {% if today_plan %}
+        <small class="text-secondary">Sett. {{ today_week }}, giorno {{ today_day_idx }}</small>
+        {% endif %}
+      </div>
+      {% if today_plan and not today_plan.start_date %}
+        {# Piano attivo ma senza data di inizio #}
+        <div class="text-center py-2">
+          <div class="text-warning mb-2" style="font-size:.85rem">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            Il piano <strong>{{ today_plan.name }}</strong> non ha una data di inizio.
+          </div>
+          <form method="post" action="/programs/{{ today_plan.id }}/start" class="d-inline-flex gap-2 align-items-center">
+            <input type="date" name="start_date" value="{{ today.isoformat() }}"
+                   class="form-control form-control-sm"
+                   style="max-width:160px;background:#0f172a;border-color:rgba(255,255,255,.2);color:#fff">
+            <button type="submit" class="btn btn-sm btn-primary">
+              <i class="bi bi-play-fill me-1"></i>Avvia piano
+            </button>
+          </form>
+        </div>
+      {% elif today_sessions %}
+        {% for s in today_sessions %}
+        {% set sport_lc = s.sport.lower() %}
+        {% set icons = {'run':'🏃','bike':'🚴','swim':'🏊','brick':'🔥','strength':'🏋️','yoga':'🧘','walk':'🚶','stretching':'🤸','hiit':'⚡','rest':'😴','other':'🎯'} %}
+        {% if s.sport != 'REST' %}
+        <div class="session-card d-flex align-items-start gap-3">
+          <div class="text-center" style="min-width:42px">
+            <div style="font-size:1.4rem">{{ icons.get(sport_lc, '🎯') }}</div>
+            <div style="font-size:.6rem;color:#6b7280;text-transform:uppercase">{{ s.sport }}</div>
+          </div>
+          <div class="flex-grow-1">
+            <div class="text-white fw-semibold">{{ s.title }}</div>
+            {% if s.detail %}
+            <div class="text-secondary" style="font-size:.78rem;margin-top:2px;white-space:pre-line">{{ s.detail }}</div>
+            {% endif %}
+            <div class="d-flex gap-2 mt-1">
+              {% if s.target_duration_min %}
+              <span style="font-size:.7rem;color:#9ca3af"><i class="bi bi-clock me-1"></i>{{ s.target_duration_min }}min</span>
+              {% endif %}
+              {% if s.zone %}
+              <span style="font-size:.7rem;color:#60a5fa">{{ s.zone }}</span>
+              {% endif %}
+              {% if s.target_tss %}
+              <span style="font-size:.7rem;color:#9ca3af">TSS {{ s.target_tss | int }}</span>
+              {% endif %}
+              {% if s.target_distance_km %}
+              <span style="font-size:.7rem;color:#9ca3af">{{ s.target_distance_km }}km</span>
+              {% endif %}
+            </div>
+          </div>
+          {% if not s.completed %}
+          <a href="/activities/new?from_plan={{ s.id }}" class="btn btn-sm btn-outline-primary align-self-center" style="font-size:.72rem;white-space:nowrap">
+            <i class="bi bi-check2 me-1"></i>Completa
+          </a>
+          {% else %}
+          <span class="badge bg-success align-self-center">✓ Fatto</span>
+          {% endif %}
+        </div>
+
+        {# Esercizi da svolgere per le sessioni di forza: esecuzione + video PT #}
+        {% if s.sport == 'STRENGTH' and today_exercises %}
+        <div class="session-card">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">
+              <i class="bi bi-lightning-charge-fill me-1" style="color:#f59e0b"></i>Esercizi da svolgere
+            </span>
+            <span class="badge bg-secondary" style="font-size:.6rem">{{ today_exercises|length }}</span>
+            <a href="/pt/esercizi/" class="ms-auto" style="font-size:.7rem;color:#60a5fa;text-decoration:none">
+              Libreria completa <i class="bi bi-arrow-right-short"></i>
+            </a>
+          </div>
+          {% for ex in today_exercises %}
+          <details class="ex-item" open>
+            <summary>
+              <span class="ex-cat ex-cat-{{ ex.category }}">{{ ex.category }}</span>
+              <span class="ex-name">{{ ex.name }}</span>
+              {% if ex.sets or ex.reps %}<span class="ex-reps">{% if ex.sets %}{{ ex.sets }}×{% endif %}{{ ex.reps }}</span>{% endif %}
+              <i class="bi bi-chevron-down ex-chev"></i>
+            </summary>
+            <div class="ex-body">
+              {% if ex.muscles %}<div class="ex-musc"><i class="bi bi-person-fill me-1"></i>{{ ex.muscles }}</div>{% endif %}
+              {% if ex.description %}<div class="ex-desc">{{ ex.description }}</div>{% endif %}
+              {% if ex.focus %}<div class="ex-cue"><strong>Focus:</strong> {{ ex.focus }}</div>{% endif %}
+              {% if ex.modifications %}<div class="ex-cue ex-var"><strong>Varianti:</strong> {{ ex.modifications }}</div>{% endif %}
+              {% if ex.pt_has_video %}
+              <a href="/pt/esercizi/{{ ex.pt_id }}/video" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-danger w-100 mt-2" style="font-size:.75rem">
+                <i class="bi bi-play-circle-fill me-1"></i>Video esecuzione (libreria PT)
+              </a>
+              {% elif ex.video_url %}
+              <a href="{{ ex.video_url }}" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-danger w-100 mt-2" style="font-size:.75rem">
+                <i class="bi bi-play-circle-fill me-1"></i>Guarda video esecuzione
+              </a>
+              {% elif ex.pt_id %}
+              <a href="/pt/esercizi/{{ ex.pt_id }}/edit" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-secondary w-100 mt-2" style="font-size:.72rem">
+                <i class="bi bi-link-45deg me-1"></i>Scheda PT collegata · aggiungi video
+              </a>
+              {% endif %}
+            </div>
+          </details>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+
+        {# Zone del corpo coinvolte oggi (mappa muscolare del giorno) #}
+        {% if today_muscles and (today_muscles.primari or today_muscles.secondari) %}
+        <div class="session-card">
+          {% set map_title = 'Zone del corpo coinvolte oggi' %}
+          {% include 'partials/muscle_map.html' %}
+          <script>if (window.paintMuscles) paintMuscles({{ today_muscles | tojson }});</script>
+        </div>
+        {% endif %}
+
+        {# Se tutti i non-REST erano completati o era solo REST #}
+        {% set active_sessions = today_sessions | selectattr('sport', 'ne', 'REST') | list %}
+        {% if not active_sessions %}
+        <div class="text-center py-3 text-success">
+          <i class="bi bi-emoji-smile" style="font-size:1.5rem"></i>
+          <div class="mt-1" style="font-size:.85rem">Giorno di riposo!</div>
+        </div>
+        {% endif %}
+      {% elif today_plan and today_week %}
+        <div class="text-center py-3 text-success">
+          <i class="bi bi-emoji-smile" style="font-size:1.5rem"></i>
+          <div class="mt-1" style="font-size:.85rem">Giorno di riposo — sett. {{ today_week }}</div>
+        </div>
+      {% else %}
+        <div class="text-center py-3">
+          <div class="text-secondary" style="font-size:.85rem">Nessun piano attivo.</div>
+          <a href="/ai/plan" class="btn btn-sm btn-outline-primary mt-2">
+            <i class="bi bi-robot me-1"></i>Genera piano AI
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    {# Trend 14 giorni #}
+    <div class="kpi-card mb-4">
+      <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap row-gap-1">
+        <strong class="text-white" style="font-size:.9rem">
+          <i class="bi bi-graph-up text-info me-2"></i>Trend 14 giorni
+        </strong>
+        <div class="d-flex gap-3 flex-wrap" style="font-size:.7rem;color:#6b7280">
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#3b82f6"></span> Sonno</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b"></span> Energia</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444"></span> Stress</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981"></span> Umore</span>
+        </div>
+      </div>
+      <div id="trend-chart" style="height:180px"></div>
+    </div>
+
+    {# PMC chart – solo per obiettivi endurance #}
+    {% if is_endurance and kpis %}
+    <div class="kpi-card mb-4">
+      <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap row-gap-1">
+        <strong class="text-white" style="font-size:.9rem">
+          <i class="bi bi-activity text-warning me-2"></i>Performance Management Chart
+        </strong>
+        <div class="d-flex gap-3 flex-wrap" style="font-size:.72rem">
+          <span class="text-info">CTL <strong>{{ kpis.ctl }}</strong></span>
+          <span class="text-warning">ATL <strong>{{ kpis.atl }}</strong></span>
+          <span class="{% if kpis.tsb >= 0 %}text-success{% else %}text-danger{% endif %}">TSB <strong>{{ kpis.tsb }}</strong></span>
+          <span class="text-secondary">TSS/sett <strong>{{ kpis.weekly_tss }}</strong></span>
+        </div>
+      </div>
+      <div id="pmc-chart" style="height:200px"></div>
+    </div>
+    {% endif %}
+
+    {# Ultime attività #}
+    <div class="kpi-card">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <strong class="text-white" style="font-size:.9rem">
+          <i class="bi bi-list-ul me-2 text-secondary"></i>Ultime attività
+        </strong>
+        <a href="/activities/" class="btn btn-sm btn-link text-info p-0" style="font-size:.75rem">
+          Vedi tutte <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      {% if recent_activities %}
+        {% for act in recent_activities %}
+        {% set aicons = {'run':'🏃','bike':'🚴','swim':'🏊','brick':'🔥','strength':'🏋️','yoga':'🧘','walk':'🚶','stretching':'🤸','hiit':'⚡','other':'🎯'} %}
+        <div class="activity-row d-flex align-items-center gap-2 flex-wrap">
+          <span style="font-size:1.1rem">{{ aicons.get(act.activity_type.value if act.activity_type else 'other', '🎯') }}</span>
+          <div class="flex-grow-1">
+            <span class="text-white">{{ act.title or act.activity_type.value }}</span>
+            <span class="text-secondary ms-2" style="font-size:.7rem">{{ act.date.strftime('%d/%m') }}</span>
+          </div>
+          <div class="d-flex gap-2 text-secondary" style="font-size:.72rem">
+            {% if act.duration_seconds %}<span>{{ (act.duration_seconds / 60) | int }}min</span>{% endif %}
+            {% if act.distance_km %}<span>{{ act.distance_km | round(1) }}km</span>{% endif %}
+            {% if act.tss %}<span>TSS {{ act.tss }}</span>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-secondary text-center py-2 my-0" style="font-size:.85rem">Nessuna attività registrata.</p>
+      {% endif %}
+    </div>
+
+  </div>{# /col-lg-8 #}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const trendData = {{ trend_json | safe }};
+
+// Trend mini chart
+Plotly.newPlot('trend-chart', [
+  {
+    name:'Sonno (h)', type:'bar', x:trendData.dates, y:trendData.sleep,
+    marker:{color:'rgba(59,130,246,0.5)'}, yaxis:'y2',
+  },
+  {
+    name:'Energia', type:'scatter', mode:'lines+markers', x:trendData.dates, y:trendData.energy,
+    line:{color:'#f59e0b',width:2}, marker:{size:4}, connectgaps:true,
+  },
+  {
+    name:'Stress', type:'scatter', mode:'lines+markers', x:trendData.dates, y:trendData.stress,
+    line:{color:'#ef4444',width:2,dash:'dot'}, marker:{size:4}, connectgaps:true,
+  },
+  {
+    name:'Umore', type:'scatter', mode:'lines+markers', x:trendData.dates, y:trendData.mood,
+    line:{color:'#10b981',width:2}, marker:{size:4}, connectgaps:true,
+  },
+], {
+  paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+  font:{color:'#9ca3af',size:10},
+  showlegend:false,
+  xaxis:{gridcolor:'rgba(255,255,255,.05)',tickfont:{size:9}},
+  yaxis:{range:[0,11],gridcolor:'rgba(255,255,255,.05)',title:'',tickvals:[0,2,4,6,8,10]},
+  yaxis2:{overlaying:'y',side:'right',range:[0,12],showgrid:false,title:'',tickfont:{color:'#3b82f6',size:9}},
+  margin:{l:25,r:30,t:8,b:40},
+  height:180,
+}, {responsive:true,displayModeBar:false});
+
+{% if is_endurance %}
+// PMC chart — carica via API
+fetch('/api/pmc-data?days=90')
+  .then(r => r.json())
+  .then(d => {
+    Plotly.newPlot('pmc-chart', [
+      {name:'CTL', type:'scatter', mode:'lines', x:d.dates, y:d.ctl, line:{color:'#22d3ee',width:2}, fill:'tozeroy', fillcolor:'rgba(34,211,238,.08)'},
+      {name:'ATL', type:'scatter', mode:'lines', x:d.dates, y:d.atl, line:{color:'#f59e0b',width:2,dash:'dot'}},
+      {name:'TSB', type:'scatter', mode:'lines', x:d.dates, y:d.tsb, line:{color:'#10b981',width:1}, yaxis:'y2'},
+    ], {
+      paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+      font:{color:'#9ca3af',size:10},
+      legend:{bgcolor:'transparent',orientation:'h',font:{size:10}},
+      xaxis:{gridcolor:'rgba(255,255,255,.05)'},
+      yaxis:{gridcolor:'rgba(255,255,255,.05)',title:'CTL / ATL'},
+      yaxis2:{overlaying:'y',side:'right',title:'TSB',showgrid:false,zeroline:true,zerolinecolor:'rgba(255,255,255,.15)'},
+      margin:{l:40,r:45,t:8,b:40},
+      height:200,
+    }, {responsive:true,displayModeBar:false});
+  });
+{% endif %}
+</script>
+{% endblock %}

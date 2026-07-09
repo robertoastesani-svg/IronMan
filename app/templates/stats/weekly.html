@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Report settimane – IronMan{% endblock %}
+{% block page_title %}Report settimane{% endblock %}
+
+{% block styles %}
+<style>
+.week-row { border-radius:8px; padding:.6rem .9rem; border:1px solid rgba(255,255,255,.06); margin-bottom:4px; }
+.week-row.current { border-color:#f59e0b !important; background:rgba(245,158,11,.06); }
+.week-row.future  { opacity:.45; }
+.tss-bar-wrap { height:6px; background:rgba(255,255,255,.1); border-radius:3px; flex:1; min-width:80px; }
+.tss-bar-actual   { height:6px; background:#3b82f6; border-radius:3px; }
+.tss-bar-planned  { height:6px; background:rgba(107,114,128,.5); border-radius:3px; position:absolute; top:0; left:0; }
+.adherence-good   { color:#10b981; }
+.adherence-ok     { color:#f59e0b; }
+.adherence-bad    { color:#ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% if plan %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <div>
+    <span class="text-secondary small">Piano attivo:</span>
+    <strong class="text-white ms-1">{{ plan.name }}</strong>
+  </div>
+  <a href="/programs/{{ plan.id }}/calendar" class="btn btn-sm btn-outline-secondary ms-auto">
+    <i class="bi bi-calendar3 me-1"></i>Calendario
+  </a>
+</div>
+{% endif %}
+
+<div class="card border-0 mb-4" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+  <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+    <strong class="text-white">TSS pianificato vs effettivo</strong>
+    <span class="text-secondary ms-2 small">
+      <span style="display:inline-block;width:12px;height:8px;background:rgba(107,114,128,.5);border-radius:2px;vertical-align:middle"></span> Pianificato &nbsp;
+      <span style="display:inline-block;width:12px;height:8px;background:#3b82f6;border-radius:2px;vertical-align:middle"></span> Effettivo
+    </span>
+  </div>
+  <div class="card-body p-0">
+    <div id="weekly-chart" style="height:280px"></div>
+  </div>
+</div>
+
+<div class="mb-2 d-flex gap-3" style="font-size:.72rem;color:#6b7280">
+  <span><i class="bi bi-circle-fill" style="color:#f59e0b;font-size:.5rem;vertical-align:middle"></i> Settimana corrente</span>
+  <span>Aderenza ≥80%: <span class="adherence-good">ottima</span> · 50-79%: <span class="adherence-ok">ok</span> · &lt;50%: <span class="adherence-bad">bassa</span></span>
+</div>
+
+{% for w in weeks %}
+<div class="week-row {{ 'current' if w.is_current else ('future' if w.is_future else '') }}">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+
+    <div style="min-width:60px">
+      <div class="text-white fw-bold" style="font-size:.8rem">Sett. {{ w.week }}</div>
+      <div class="text-secondary" style="font-size:.68rem">{{ w.start.strftime('%d/%m') }}–{{ w.end.strftime('%d/%m') }}</div>
+    </div>
+
+    {% if not w.is_future %}
+    <div class="flex-grow-1">
+      <div class="position-relative" style="height:6px">
+        {% if w.planned_tss > 0 %}
+        <div class="tss-bar-wrap">
+          <div class="tss-bar-actual" style="width:{{ [w.actual_tss / w.planned_tss * 100, 100]|min if w.planned_tss else 0 }}%"></div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="text-center" style="min-width:70px">
+      <div class="text-secondary" style="font-size:.65rem">EFFETTIVO</div>
+      <div class="fw-bold text-white">{{ w.actual_tss }}</div>
+    </div>
+    {% if w.planned_tss > 0 %}
+    <div class="text-center" style="min-width:70px">
+      <div class="text-secondary" style="font-size:.65rem">PIANIFICATO</div>
+      <div class="text-secondary fw-bold">{{ w.planned_tss }}</div>
+    </div>
+    <div class="text-center" style="min-width:55px">
+      <div class="text-secondary" style="font-size:.65rem">DELTA</div>
+      <div class="fw-bold {{ 'text-success' if w.delta >= 0 else 'text-danger' }}">
+        {{ '+' if w.delta >= 0 else '' }}{{ w.delta }}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if w.adherence is not none %}
+    <div class="text-center" style="min-width:55px">
+      <div class="text-secondary" style="font-size:.65rem">ADERENZA</div>
+      <div class="fw-bold {{ 'adherence-good' if w.adherence >= 80 else ('adherence-ok' if w.adherence >= 50 else 'adherence-bad') }}">
+        {{ w.adherence }}%
+      </div>
+    </div>
+    {% endif %}
+
+    {% if w.actual_km %}
+    <div class="d-flex gap-2 flex-wrap">
+      {% for sp, km in w.actual_km.items() %}
+      {% set sp_colors = {'RUN':'#10b981','BIKE':'#3b82f6','SWIM':'#06b6d4'} %}
+      <span class="badge" style="background:{{ sp_colors.get(sp,'#6b7280') }}33;color:{{ sp_colors.get(sp,'#9ca3af') }};font-size:.65rem">
+        {{ sp }} {{ '%.0f'|format(km) }}km
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-secondary small flex-grow-1">Piano futuro</div>
+    <div class="text-center" style="min-width:70px">
+      <div class="text-secondary" style="font-size:.65rem">PIANIFICATO</div>
+      <div class="text-secondary fw-bold">{{ w.planned_tss }}</div>
+    </div>
+    {% endif %}
+
+    {% if w.is_current %}
+    <span class="badge" style="background:rgba(245,158,11,.2);color:#f59e0b;font-size:.65rem">IN CORSO</span>
+    {% endif %}
+
+  </div>
+</div>
+{% else %}
+<p class="text-secondary text-center py-5">Nessun dato settimana disponibile.</p>
+{% endfor %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const cfg = {{ chart_json | safe }};
+Plotly.newPlot('weekly-chart', cfg.data, cfg.layout, {responsive:true, displayModeBar:false});
+</script>
+{% endblock %}

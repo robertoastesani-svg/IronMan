@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if cliente else 'Nuovo' }} Cliente – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if cliente else 'Nuovo' }} cliente{% endblock %}
+
+{% block content %}
+<form method="post" class="needs-validation" novalidate>
+
+  <!-- Sezione anagrafica -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-person-vcard me-2"></i>Anagrafica
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Nome *</label>
+          <input type="text" name="nome" class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente.nome if cliente else '' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Cognome *</label>
+          <input type="text" name="cognome" class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente.cognome if cliente else '' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Data di nascita</label>
+          <input type="date" name="data_nascita" class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente.data_nascita if cliente else '' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">Sesso</label>
+          <select name="sesso" class="form-select bg-dark text-white border-secondary">
+            <option value="">–</option>
+            <option value="M" {{ 'selected' if cliente and cliente.sesso == 'M' }}>Maschio</option>
+            <option value="F" {{ 'selected' if cliente and cliente.sesso == 'F' }}>Femmina</option>
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label text-secondary small">Email</label>
+          <input type="email" name="email" class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente.email if cliente else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Telefono</label>
+          <input type="text" name="telefono" class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente.telefono if cliente else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dati fisici -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-rulers me-2"></i>Dati fisici & composizione corporea
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% set fields_fisici = [
+          ('altezza_cm','Altezza (cm)',''),
+          ('peso_kg','Peso (kg)',''),
+          ('perc_grasso','% Grasso',''),
+          ('massa_magra_kg','Massa magra (kg)',''),
+          ('massa_grassa_kg','Massa grassa (kg)',''),
+          ('acqua_perc','% Acqua',''),
+        ] %}
+        {% for fname, label, _ in fields_fisici %}
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" step="0.1" name="{{ fname }}"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ (cliente|attr(fname))|round(1) if cliente and cliente|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Misure antropometriche -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-body-text me-2"></i>Misure antropometriche (cm)
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% set fields_mis = [
+          ('vita_cm','Vita'),('fianchi_cm','Fianchi'),('torace_cm','Torace'),('spalle_cm','Spalle'),
+          ('braccio_dx_cm','Braccio DX'),('braccio_sx_cm','Braccio SX'),
+          ('coscia_dx_cm','Coscia DX'),('coscia_sx_cm','Coscia SX'),
+          ('polpaccio_dx_cm','Polpaccio DX'),('polpaccio_sx_cm','Polpaccio SX'),
+        ] %}
+        {% for fname, label in fields_mis %}
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" step="0.1" name="{{ fname }}"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ (cliente|attr(fname))|round(1) if cliente and cliente|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Anamnesi -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-clipboard2-pulse me-2"></i>Anamnesi
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for fname, label in [('patologie','Patologie'),('farmaci','Farmaci'),('infortuni','Infortuni'),('note_anamnesi','Note')] %}
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <textarea name="{{ fname }}" rows="2"
+                    class="form-control bg-dark text-white border-secondary">{{ cliente|attr(fname) if cliente and cliente|attr(fname) else '' }}</textarea>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Livelli & Obiettivi -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-trophy me-2"></i>Livello & Obiettivi
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Livello attività</label>
+          <select name="livello_attivita" class="form-select bg-dark text-white border-secondary">
+            <option value="">–</option>
+            {% for lv in ['Sedentario','Leggermente attivo','Moderatamente attivo','Molto attivo','Atleta'] %}
+            <option {{ 'selected' if cliente and cliente.livello_attivita == lv }}>{{ lv }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Livello competenza</label>
+          <select name="livello_competenza" class="form-select bg-dark text-white border-secondary">
+            <option value="">–</option>
+            {% for lv in ['Principiante','Intermedio','Avanzato'] %}
+            <option {{ 'selected' if cliente and cliente.livello_competenza == lv }}>{{ lv }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Obiettivo principale</label>
+          <select name="obiettivo_principale" class="form-select bg-dark text-white border-secondary">
+            <option value="">–</option>
+            {% for ob in ['Dimagrimento','Massa muscolare','Definizione','Forza','Resistenza','Benessere','Riabilitazione'] %}
+            <option {{ 'selected' if cliente and cliente.obiettivo_principale == ob }}>{{ ob }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-secondary small">Note obiettivi</label>
+          <textarea name="obiettivo_note" rows="2"
+                    class="form-control bg-dark text-white border-secondary">{{ cliente.obiettivo_note if cliente and cliente.obiettivo_note else '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Macros -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary">
+      <i class="bi bi-egg-fried me-2"></i>Macros giornalieri
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for fname, label in [('kcal_giornaliere','Kcal'),('proteine_g','Proteine (g)'),('carboidrati_g','Carboidrati (g)'),('grassi_g','Grassi (g)')] %}
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" name="{{ fname }}"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ cliente|attr(fname) if cliente and cliente|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-check-lg me-1"></i>{{ 'Aggiorna' if cliente else 'Crea cliente' }}
+    </button>
+    <a href="{{ '/pt/clienti/' + (cliente.id|string) if cliente else '/pt/clienti/' }}" class="btn btn-outline-secondary">Annulla</a>
+  </div>
+</form>
+{% endblock %}

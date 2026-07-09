@@ -1,0 +1,651 @@
+{% extends "base.html" %}
+
+{% block title %}Il mio Piano – IronMan Training Manager{% endblock %}
+{% block page_title %}Il mio Piano{% endblock %}
+
+{% block top_actions %}
+{% if plan %}
+<a href="/programs/{{ plan.id }}/calendar" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-calendar3-week me-1"></i>Calendario
+</a>
+{% endif %}
+<a href="/programs/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-collection me-1"></i>Tutti i piani
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+  .sport-SWIM     { background:#0891b2; }
+  .sport-BIKE     { background:#2563eb; }
+  .sport-RUN      { background:#16a34a; }
+  .sport-BRICK    { background:#7c3aed; }
+  .sport-STRENGTH { background:#d97706; }
+  .sport-REST     { background:#374151; }
+  .sport-OTHER    { background:#475569; }
+
+  .phase-bar { display:flex; gap:2px; border-radius:8px; overflow:hidden; height:26px; margin-bottom:1rem; }
+  .phase-segment { display:flex; align-items:center; justify-content:center; font-size:.62rem;
+    font-weight:600; letter-spacing:.03em; color:rgba(255,255,255,.9); overflow:hidden; }
+
+  .week-card { background:#111827; border:1px solid rgba(255,255,255,.07); border-radius:10px;
+    margin-bottom:.6rem; overflow:hidden; }
+  .week-card.current { border-color:rgba(16,185,129,.5); }
+  .week-header { padding:.6rem .9rem; cursor:pointer; display:flex; align-items:center; gap:.6rem; user-select:none; }
+  .week-header:hover { background:rgba(255,255,255,.03); }
+  .week-body { display:none; padding:0 .7rem .7rem; }
+  .week-body.open { display:block; }
+
+  .days-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:.4rem; margin-top:.5rem; }
+  .day-cell { border-radius:8px; min-height:96px; padding:.35rem; background:#0d1117;
+    border:1px solid rgba(255,255,255,.06); display:flex; flex-direction:column; }
+  .day-name { font-size:.58rem; color:#6b7280; letter-spacing:.05em; text-transform:uppercase;
+    margin-bottom:.25rem; display:flex; justify-content:space-between; align-items:center; }
+  .day-add { color:#475569; cursor:pointer; font-size:.72rem; line-height:1; }
+  .day-add:hover { color:#3b82f6; }
+  .session-pill { border-radius:5px; padding:.22rem .4rem; font-size:.66rem; margin-bottom:.22rem;
+    line-height:1.3; color:#fff; cursor:pointer; position:relative; }
+  .session-pill:hover { filter:brightness(1.12); }
+  .session-pill .sp-title { font-weight:600; }
+  .session-pill .sp-meta { opacity:.85; font-size:.6rem; }
+  .session-pill.done { opacity:.5; }
+  .session-pill.done .sp-title { text-decoration:line-through; }
+
+  .gen-card { background:#0d1117; border:1px solid rgba(59,130,246,.25); border-radius:14px; padding:1.25rem; }
+  .cmd-card { background:#0d1117; border:1px solid rgba(245,158,11,.3); border-radius:14px; padding:1.25rem; }
+
+  #loading-overlay { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.85);
+    flex-direction:column; align-items:center; justify-content:center; gap:1.5rem; }
+  #loading-overlay.active { display:flex; }
+
+  .inp { background:#111827; border-color:rgba(255,255,255,.12); color:#fff; }
+  .inp:focus { background:#111827; border-color:#3b82f6; color:#fff; box-shadow:0 0 0 2px rgba(59,130,246,.2); }
+
+  @media (max-width:900px) { .days-grid { grid-template-columns:repeat(4,1fr); } }
+  @media (max-width:600px) { .days-grid { grid-template-columns:repeat(2,1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div id="loading-overlay">
+  <div class="spinner-border text-primary" style="width:3rem;height:3rem"></div>
+  <div class="text-white fw-semibold" style="font-size:1.1rem">🤖 IRON Coach sta elaborando…</div>
+  <div class="text-secondary small">Un piano completo richiede 15-45 secondi</div>
+</div>
+
+{% if not api_configured %}
+<div class="alert alert-warning mb-4">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  <strong>ANTHROPIC_API_KEY non configurata.</strong> Le funzioni AI sono disattivate finché non aggiungi la chiave nel file <code>.env</code>.
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger mb-4"><i class="bi bi-x-circle me-2"></i>{{ error }}</div>
+{% endif %}
+
+<div class="row g-4">
+
+  {# ══ Colonna sinistra: strumenti ══════════════════════════════════════ #}
+  <div class="col-lg-4">
+
+    {# ── Editor a comandi AI (solo se c'è un piano) ── #}
+    {% if plan %}
+    <div class="cmd-card mb-3">
+      <h6 class="text-white mb-1">
+        <i class="bi bi-magic text-warning me-2"></i>Modifica con un comando
+      </h6>
+      <p class="text-secondary mb-2" style="font-size:.75rem">
+        Scrivi cosa vuoi cambiare: il coach propone le modifiche, tu confermi.
+      </p>
+      <textarea id="cmdInput" class="form-control form-control-sm inp mb-2" rows="3"
+        placeholder="Es: sposta il lungo di domenica al sabato e riducilo del 20%&#10;Es: aggiungi 2 settimane di richiamo forza in fondo&#10;Es: elimina tutte le sessioni di nuoto della settimana 3"
+        {% if not api_configured %}disabled{% endif %}></textarea>
+      <div class="d-flex flex-wrap gap-1 mb-2">
+        {% for chip in ['Riduci il carico di questa settimana del 15%',
+                        'Aggiungi una sessione di forza il mercoledì',
+                        'Sposta il lungo al sabato'] %}
+        <button type="button" class="btn btn-outline-secondary py-0 px-2 cmd-chip"
+                style="font-size:.66rem" {% if not api_configured %}disabled{% endif %}>{{ chip }}</button>
+        {% endfor %}
+      </div>
+      <button id="cmdBtn" class="btn btn-warning btn-sm w-100" onclick="runCommand()"
+              {% if not api_configured %}disabled{% endif %}>
+        <i class="bi bi-stars me-1"></i>Proponi modifiche
+      </button>
+    </div>
+    {% endif %}
+
+    {# ── Generatore nuovo piano ── #}
+    <div class="gen-card mb-3">
+      <h6 class="text-white mb-3">
+        <i class="bi bi-plus-circle text-primary me-2"></i>Genera nuovo piano AI
+      </h6>
+      <form method="post" action="/ai/plan/generate" id="gen-form">
+        <div class="mb-2">
+          <label class="form-label text-secondary small">Obiettivo gara</label>
+          <select name="event_type" class="form-select form-select-sm inp">
+            {% for val, label in event_types %}
+            <option value="{{ val }}"
+              {% if user.goal_event_type and user.goal_event_type.value == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label text-secondary small">Data gara</label>
+          <input type="date" name="race_date" id="raceDateInput" class="form-control form-control-sm inp"
+                 value="{{ user.goal_event_date or '' }}" required/>
+          <div id="weeksFromDate" class="text-info" style="font-size:.7rem;margin-top:3px"></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label text-secondary small">Settimane</label>
+            <input type="number" name="total_weeks" id="totalWeeksInput" class="form-control form-control-sm inp"
+                   min="4" max="52" value="16"/>
+          </div>
+          <div class="col-6">
+            <label class="form-label text-secondary small">Max ore/sett.</label>
+            <select name="max_weekly_hours" class="form-select form-select-sm inp">
+              {% for h in [6,8,10,12,14,16,18] %}
+              <option value="{{ h }}" {% if h == 10 %}selected{% endif %}>{{ h }} h</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="p-2 rounded mb-2" style="background:#0f1f38;border:1px solid rgba(59,130,246,.2)">
+          <div class="text-info small"><i class="bi bi-info-circle me-1"></i>CTL attuale: <strong>{{ '%.0f'|format(current_ctl) }}</strong></div>
+        </div>
+        {% if plan %}
+        <div class="text-secondary mb-2" style="font-size:.7rem">
+          <i class="bi bi-exclamation-triangle me-1 text-warning"></i>Genererà un nuovo piano e disattiverà quello attuale (che resta nello storico).
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary w-100" {% if not api_configured %}disabled{% endif %}>
+          <i class="bi bi-magic me-1"></i>Genera piano
+        </button>
+      </form>
+    </div>
+
+    {# ── Storico piani ── #}
+    {% if all_plans %}
+    <div class="card" style="background:#111827;border:1px solid rgba(255,255,255,.07);border-radius:10px">
+      <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+        <span class="text-white small fw-semibold">Piani salvati</span>
+      </div>
+      <div class="card-body p-2">
+        {% for p in all_plans %}
+        <div class="d-flex align-items-center gap-2 p-2 rounded mb-1"
+             style="background:{% if p.is_active %}rgba(59,130,246,.1){% else %}transparent{% endif %}">
+          <div class="flex-grow-1">
+            <div class="text-white small" style="font-size:.8rem">{{ p.name }}</div>
+            <div class="text-secondary" style="font-size:.7rem">{{ p.total_weeks }}w · {{ p.created_at.strftime('%d/%m/%Y') }}</div>
+          </div>
+          {% if not p.is_active %}
+          <form method="post" action="/ai/plan/{{ p.id }}/activate" style="margin:0">
+            <button class="btn btn-outline-success" title="Attiva" style="font-size:.7rem;padding:.15rem .4rem"><i class="bi bi-check2"></i></button>
+          </form>
+          {% else %}
+          <span class="badge bg-primary" style="font-size:.65rem">Attivo</span>
+          {% endif %}
+          <form method="post" action="/ai/plan/{{ p.id }}/delete" style="margin:0"
+                onsubmit="return confirm('Eliminare {{ p.name|e }}?')">
+            <button class="btn btn-outline-danger" title="Elimina" style="font-size:.7rem;padding:.15rem .4rem"><i class="bi bi-trash3"></i></button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  {# ══ Colonna destra: piano ══════════════════════════════════════════════ #}
+  <div class="col-lg-8">
+    {% if plan %}
+
+    {# Header piano #}
+    <div class="mb-3">
+      <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+        <h5 class="text-white mb-0">{{ plan.name }}</h5>
+        <span class="badge bg-primary">Attivo</span>
+        <button class="btn btn-sm btn-outline-warning ms-auto" onclick="openAdaptModal({{ plan.id }})"
+                title="Analisi progressi e adattamento automatico">
+          <i class="bi bi-arrow-repeat me-1"></i>Adatta ai progressi
+        </button>
+      </div>
+      {% if plan.description %}<p class="text-secondary small mb-2">{{ plan.description }}</p>{% endif %}
+      <div class="d-flex gap-3 flex-wrap" style="font-size:.78rem">
+        <span class="text-secondary"><i class="bi bi-calendar3 me-1"></i>{{ weeks|length }} settimane</span>
+        {% if plan.goal_event_date %}<span class="text-warning"><i class="bi bi-flag me-1"></i>Gara: {{ plan.goal_event_date.strftime('%d/%m/%Y') }}</span>{% endif %}
+        {% if plan.start_date %}<span class="text-success"><i class="bi bi-play-circle me-1"></i>Inizio: {{ plan.start_date.strftime('%d/%m/%Y') }}</span>{% endif %}
+      </div>
+    </div>
+
+    {# Banner: imposta data di inizio se mancante #}
+    {% if not plan.start_date %}
+    <div class="p-3 rounded-3 mb-3" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3)">
+      <div class="text-warning mb-2" style="font-size:.85rem">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        Imposta la data di inizio per vedere le sessioni nel calendario e in dashboard.
+      </div>
+      <form method="post" action="/ai/plan/{{ plan.id }}/start" class="d-flex gap-2 align-items-center flex-wrap">
+        <input type="date" name="start_date" value="{{ today.isoformat() }}" required
+               class="form-control form-control-sm inp" style="max-width:170px">
+        <button type="submit" class="btn btn-sm btn-warning"><i class="bi bi-play-fill me-1"></i>Avvia piano</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {# Legenda sport #}
+    <div class="d-flex gap-2 flex-wrap mb-3" style="font-size:.72rem">
+      {% for sport, label in [('SWIM','Nuoto'),('BIKE','Bici'),('RUN','Corsa'),('BRICK','Brick'),('STRENGTH','Forza'),('REST','Riposo')] %}
+      <div class="d-flex align-items-center gap-1">
+        <div class="sport-{{ sport }}" style="width:10px;height:10px;border-radius:2px"></div>
+        <span class="text-secondary">{{ label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    {# Settimane #}
+    {% for week in weeks %}
+    {% set is_current = (today_week and week.numero == today_week) %}
+    <div class="week-card {% if is_current %}current{% endif %}">
+      <div class="week-header" onclick="toggleWeek({{ week.numero }})">
+        {% if week.tipo == 'recupero' %}<span class="badge" style="background:#374151;font-size:.62rem">♻️ Recupero</span>
+        {% elif week.tipo == 'test' %}<span class="badge" style="background:#7c3aed;font-size:.62rem">🧪 Test</span>
+        {% elif week.tipo == 'taper' %}<span class="badge" style="background:#0891b2;font-size:.62rem">📉 Taper</span>
+        {% elif week.tipo == 'gara' %}<span class="badge" style="background:#dc2626;font-size:.62rem">🏁 Gara</span>
+        {% elif week.tipo %}<span class="badge" style="background:#1d4ed8;font-size:.62rem">📈 Carico</span>{% endif %}
+        <span class="text-white small fw-semibold flex-grow-1">
+          Settimana {{ week.numero }}
+          {% if week.fase %}<span class="text-secondary fw-normal ms-1">· {{ week.fase }}</span>{% endif %}
+          {% if is_current %}<span class="badge bg-success ms-1" style="font-size:.6rem">IN CORSO</span>{% endif %}
+        </span>
+        {% if week.tss_target %}
+        <span style="min-width:80px;text-align:right"><span class="text-secondary" style="font-size:.68rem">TSS</span>
+          <span class="text-white ms-1" style="font-size:.82rem;font-weight:700">{{ week.tss_target }}</span></span>
+        {% endif %}
+        <i class="bi bi-chevron-down text-secondary" style="font-size:.8rem" id="chev-{{ week.numero }}"></i>
+      </div>
+
+      <div class="week-body {% if is_current %}open{% endif %}" id="week-{{ week.numero }}">
+        {% if week.note %}<p class="text-secondary small mb-1 px-1"><i class="bi bi-info-circle me-1"></i>{{ week.note }}</p>{% endif %}
+        <div class="days-grid">
+          {% set day_names = ['LUN','MAR','MER','GIO','VEN','SAB','DOM'] %}
+          {% for d in range(1, 8) %}
+          <div class="day-cell">
+            <div class="day-name">
+              <span>{{ day_names[d-1] }}</span>
+              <span class="day-add" title="Aggiungi sessione"
+                    onclick="openSessionModal(null, {{ week.numero }}, {{ d }})">＋</span>
+            </div>
+            {% for w in week.days[d] %}
+            <div class="session-pill sport-{{ w.sport }} {% if w.completed %}done{% endif %}"
+                 onclick="showDetail({{ w.id }})">
+              <div class="sp-title">{{ w.sport }}{% if w.zone %} {{ w.zone }}{% endif %}</div>
+              {% if w.target_duration_min %}<div class="sp-meta">{{ w.target_duration_min }}min{% if w.target_tss %} · {{ w.target_tss|int }} TSS{% endif %}</div>{% endif %}
+              {% if w.title %}<div class="sp-meta" style="opacity:.75;font-size:.58rem">{{ w.title[:26] }}</div>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% else %}
+    {# Nessun piano attivo #}
+    <div class="text-center py-5" style="color:#6b7280">
+      <div style="font-size:3rem;margin-bottom:1rem">🗓️</div>
+      <h5 class="text-white mb-2">Nessun piano attivo</h5>
+      <p class="text-secondary mb-4">
+        Genera un piano personalizzato con l'AI usando il form a sinistra,<br>
+        oppure <a href="/programs/" class="text-info">gestisci i piani salvati</a>.
+      </p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ══ Modal dettaglio/modifica sessione ══════════════════════════════════ #}
+<div class="modal fade" id="sessionModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,.1)">
+      <form method="post" id="sessionForm" action="/ai/plan/{{ plan.id if plan else 0 }}/session/save">
+        <div class="modal-header" style="border-color:rgba(255,255,255,.07)">
+          <h6 class="modal-title text-white" id="sessionModalTitle">Sessione</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="session_id" id="s_id">
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="form-label text-secondary small">Settimana</label>
+              <input type="number" name="week_number" id="s_week" min="1" class="form-control form-control-sm inp" required>
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">Giorno</label>
+              <select name="day_number" id="s_day" class="form-select form-select-sm inp">
+                {% for dn, dl in [(1,'Lun'),(2,'Mar'),(3,'Mer'),(4,'Gio'),(5,'Ven'),(6,'Sab'),(7,'Dom')] %}
+                <option value="{{ dn }}">{{ dl }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">Sport</label>
+              <select name="sport" id="s_sport" class="form-select form-select-sm inp">
+                {% for s in sports %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-secondary small">Titolo</label>
+              <input type="text" name="title" id="s_title" class="form-control form-control-sm inp" required>
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">Zona</label>
+              <select name="zone" id="s_zone" class="form-select form-select-sm inp">
+                <option value="">—</option>
+                {% for z in ['Z1','Z2','Z3','Z4','Z5'] %}<option value="{{ z }}">{{ z }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">Durata (min)</label>
+              <input type="number" name="target_duration_min" id="s_dur" min="0" class="form-control form-control-sm inp">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">TSS</label>
+              <input type="number" name="target_tss" id="s_tss" step="1" min="0" class="form-control form-control-sm inp">
+            </div>
+            <div class="col-12">
+              <label class="form-label text-secondary small">Dettaglio</label>
+              <textarea name="detail" id="s_detail" rows="4" class="form-control form-control-sm inp"
+                        placeholder="Riscaldamento, parte centrale, defaticamento…"></textarea>
+            </div>
+            {% set muscle_editable = true %}
+            {% include 'partials/muscle_map.html' %}
+            <input type="hidden" name="target_distance_km" id="s_dist">
+          </div>
+        </div>
+        <div class="modal-footer justify-content-between" style="border-color:rgba(255,255,255,.07)">
+          <button type="button" class="btn btn-sm btn-outline-danger" id="s_delete_btn" style="display:none" onclick="deleteSession()">
+            <i class="bi bi-trash3 me-1"></i>Elimina
+          </button>
+          <div class="d-flex gap-2 ms-auto">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Annulla</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check2 me-1"></i>Salva</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# ══ Modal anteprima comando AI ═════════════════════════════════════════ #}
+<div class="modal fade" id="cmdModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,.1)">
+      <div class="modal-header" style="border-color:rgba(255,255,255,.07)">
+        <div>
+          <h6 class="modal-title text-white mb-0"><i class="bi bi-magic text-warning me-2"></i>Modifiche proposte</h6>
+          <div class="text-secondary" style="font-size:.75rem">Rivedi e conferma cosa applicare al piano</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="cmdModalBody">
+        <div id="cmdLoading" class="text-center py-4">
+          <div class="spinner-border text-warning mb-3" style="width:2rem;height:2rem"></div>
+          <div class="text-secondary small">Il coach sta preparando le modifiche…</div>
+        </div>
+        <div id="cmdResult" style="display:none">
+          <div id="cmdInterpret" class="p-3 rounded mb-3"
+               style="background:#0f172a;border-left:3px solid #f59e0b;font-size:.85rem;color:#cbd5e1;line-height:1.6"></div>
+          <div id="cmdOps"></div>
+        </div>
+        <div id="cmdError" style="display:none" class="alert alert-danger"></div>
+      </div>
+      <div class="modal-footer" style="border-color:rgba(255,255,255,.07)">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Annulla</button>
+        <button type="button" class="btn btn-sm btn-warning" id="cmdApplyBtn" style="display:none" onclick="applyCommand()">
+          <i class="bi bi-check2-all me-1"></i>Applica selezionate
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ══ Modal adattamento (progressi) ══════════════════════════════════════ #}
+<div class="modal fade" id="adaptModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,.1)">
+      <div class="modal-header" style="border-color:rgba(255,255,255,.07)">
+        <div>
+          <h6 class="modal-title text-white mb-0"><i class="bi bi-arrow-repeat text-warning me-2"></i>Adatta ai progressi</h6>
+          <div class="text-secondary" style="font-size:.75rem">Analisi automatica di TSB, sessioni mancate e completamento</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="adaptLoading" class="text-center py-4">
+          <div class="spinner-border text-warning mb-3" style="width:2rem;height:2rem"></div>
+          <div class="text-secondary small">Il coach sta analizzando i tuoi progressi…</div>
+        </div>
+        <div id="adaptResult" style="display:none">
+          <div id="adaptAnalysis" class="p-3 rounded mb-3"
+               style="background:#0f172a;border-left:3px solid #f59e0b;font-size:.85rem;color:#cbd5e1;line-height:1.6"></div>
+          <div id="adaptChanges"></div>
+        </div>
+        <div id="adaptError" style="display:none" class="alert alert-danger"></div>
+      </div>
+      <div class="modal-footer" style="border-color:rgba(255,255,255,.07)">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+        <button type="button" class="btn btn-sm btn-warning" id="applyAdaptBtn" style="display:none" onclick="applyAdaptations()">
+          <i class="bi bi-check2-all me-1"></i>Applica selezionate
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PLAN_ID = {{ plan.id if plan else 'null' }};
+const SESSIONS = {{ sessions_json | tojson }};
+
+// paintMuscles(active) / initMuscles(active) sono forniti dal componente
+// riutilizzabile partials/muscle_map.html (incluso nel modal, editable).
+
+// ── Accordion settimane ──
+function toggleWeek(n) {
+  const body = document.getElementById('week-' + n);
+  const chev = document.getElementById('chev-' + n);
+  body.classList.toggle('open');
+  chev.style.transform = body.classList.contains('open') ? 'rotate(180deg)' : '';
+}
+
+// ── Modal sessione (crea/modifica) ──
+let sessionModal = null;
+function openSessionModal(sid, week, day) {
+  const set = (id, v) => document.getElementById(id).value = (v ?? '');
+  if (sid && SESSIONS[sid]) {
+    const s = SESSIONS[sid];
+    document.getElementById('sessionModalTitle').textContent = 'Modifica sessione';
+    set('s_id', s.id); set('s_week', s.settimana); set('s_title', s.titolo);
+    set('s_dur', s.durata_min); set('s_tss', s.tss); set('s_detail', s.dettaglio);
+    set('s_dist', s.distanza_km);
+    document.getElementById('s_day').value = s.giorno;
+    document.getElementById('s_sport').value = s.sport;
+    document.getElementById('s_zone').value = s.zona || '';
+    document.getElementById('s_delete_btn').style.display = '';
+    initMuscles(s.muscle_groups);
+  } else {
+    document.getElementById('sessionModalTitle').textContent = 'Nuova sessione';
+    set('s_id',''); set('s_week', week); set('s_title',''); set('s_dur',''); set('s_tss','');
+    set('s_detail',''); set('s_dist','');
+    document.getElementById('s_day').value = day;
+    document.getElementById('s_sport').value = 'RUN';
+    document.getElementById('s_zone').value = '';
+    document.getElementById('s_delete_btn').style.display = 'none';
+    initMuscles(null);
+  }
+  sessionModal = sessionModal || new bootstrap.Modal(document.getElementById('sessionModal'));
+  sessionModal.show();
+}
+function showDetail(sid) { openSessionModal(sid); }
+function deleteSession() {
+  const sid = document.getElementById('s_id').value;
+  if (!sid) return;
+  if (!confirm('Eliminare questa sessione?')) return;
+  const f = document.createElement('form');
+  f.method = 'post';
+  f.action = `/ai/plan/${PLAN_ID}/session/${sid}/delete`;
+  document.body.appendChild(f); f.submit();
+}
+
+// ── Editor a comandi AI ──
+let cmdModal = null, cmdOps = [];
+document.querySelectorAll('.cmd-chip').forEach(b =>
+  b.addEventListener('click', () => { document.getElementById('cmdInput').value = b.textContent.trim(); }));
+
+function runCommand() {
+  const instruction = document.getElementById('cmdInput').value.trim();
+  if (!instruction) { document.getElementById('cmdInput').focus(); return; }
+  cmdOps = [];
+  document.getElementById('cmdLoading').style.display = '';
+  document.getElementById('cmdResult').style.display = 'none';
+  document.getElementById('cmdError').style.display = 'none';
+  document.getElementById('cmdApplyBtn').style.display = 'none';
+  cmdModal = cmdModal || new bootstrap.Modal(document.getElementById('cmdModal'));
+  cmdModal.show();
+
+  fetch(`/ai/plan/${PLAN_ID}/command`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ instruction })
+  }).then(r => r.json()).then(data => {
+    document.getElementById('cmdLoading').style.display = 'none';
+    if (data.error) throw new Error(data.error);
+    document.getElementById('cmdInterpret').innerHTML =
+      '<strong style="color:#fbbf24">💡 Interpretazione:</strong><br>' + (data.interpretazione || '');
+    cmdOps = data.operazioni || [];
+    const el = document.getElementById('cmdOps');
+    if (!cmdOps.length) {
+      el.innerHTML = '<div class="text-secondary text-center py-3 small">Nessuna modifica da applicare.</div>';
+    } else {
+      const icon = {aggiungi:'➕', modifica:'✏️', elimina:'🗑️', sposta:'↔️'};
+      el.innerHTML = '<div class="text-white small fw-semibold mb-2">Operazioni proposte</div>' +
+        cmdOps.map((op, i) => `
+          <div class="d-flex align-items-start gap-2 p-2 rounded mb-2" style="background:#0f172a;border:1px solid #1e293b">
+            <input type="checkbox" class="form-check-input cmd-cb mt-1" value="${i}" checked>
+            <div class="flex-grow-1">
+              <div class="small text-white">${icon[op.tipo]||''} <span class="text-uppercase" style="font-size:.68rem;color:#94a3b8">${op.tipo}</span>
+                ${op.settimana ? `· S${op.settimana}` : ''}${op.giorno ? `G${op.giorno}` : ''}</div>
+              <div style="font-size:.78rem;color:#cbd5e1">${op.descrizione || op.titolo || ''}</div>
+            </div>
+          </div>`).join('');
+      document.getElementById('cmdApplyBtn').style.display = '';
+    }
+    document.getElementById('cmdResult').style.display = '';
+  }).catch(err => {
+    document.getElementById('cmdLoading').style.display = 'none';
+    document.getElementById('cmdError').textContent = 'Errore: ' + err.message;
+    document.getElementById('cmdError').style.display = '';
+  });
+}
+
+function applyCommand() {
+  const selected = [...document.querySelectorAll('.cmd-cb:checked')].map(cb => cmdOps[parseInt(cb.value)]);
+  if (!selected.length) return;
+  const btn = document.getElementById('cmdApplyBtn');
+  btn.disabled = true; btn.innerHTML = 'Applico…';
+  fetch(`/ai/plan/${PLAN_ID}/command/apply`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ operazioni: selected })
+  }).then(r => r.json()).then(data => {
+    if (data.ok) location.reload();
+    else throw new Error(data.error || 'Errore');
+  }).catch(err => {
+    document.getElementById('cmdError').textContent = 'Errore: ' + err.message;
+    document.getElementById('cmdError').style.display = '';
+    btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Applica selezionate';
+  });
+}
+
+// ── Adattamento ai progressi ──
+let adaptModal = null, adaptProposals = [];
+function openAdaptModal(planId) {
+  adaptProposals = [];
+  document.getElementById('adaptLoading').style.display = '';
+  document.getElementById('adaptResult').style.display = 'none';
+  document.getElementById('adaptError').style.display = 'none';
+  document.getElementById('applyAdaptBtn').style.display = 'none';
+  adaptModal = adaptModal || new bootstrap.Modal(document.getElementById('adaptModal'));
+  adaptModal.show();
+  fetch('/ai/plan/' + planId + '/adaptations').then(r => r.json()).then(data => {
+    document.getElementById('adaptLoading').style.display = 'none';
+    if (data.error) throw new Error(data.error);
+    document.getElementById('adaptAnalysis').innerHTML =
+      '<strong style="color:#fbbf24">📊 Analisi del coach:</strong><br>' + data.analisi;
+    adaptProposals = data.adattamenti || [];
+    const el = document.getElementById('adaptChanges');
+    if (!adaptProposals.length) {
+      el.innerHTML = '<div class="text-secondary text-center py-3 small">Nessuna modifica proposta – piano ben calibrato.</div>';
+    } else {
+      el.innerHTML = '<div class="text-white small fw-semibold mb-2">Modifiche proposte</div>' +
+        adaptProposals.map((p, i) => `
+          <div class="d-flex align-items-start gap-2 p-2 rounded mb-2" style="background:#0f172a;border:1px solid #1e293b">
+            <input type="checkbox" class="form-check-input adapt-cb mt-1" value="${i}" checked>
+            <div class="flex-grow-1">
+              <div class="small text-white">${p.titolo || p.campo}</div>
+              <div style="font-size:.75rem;color:#64748b">${p.motivazione || ''}</div>
+              ${p.valore_proposto !== undefined ? `<div style="font-size:.72rem;margin-top:3px"><span style="color:#6b7280">Valore: </span><span class="text-info">${p.valore_proposto}</span></div>` : ''}
+            </div>
+          </div>`).join('');
+      document.getElementById('applyAdaptBtn').style.display = '';
+    }
+    document.getElementById('adaptResult').style.display = '';
+  }).catch(err => {
+    document.getElementById('adaptLoading').style.display = 'none';
+    document.getElementById('adaptError').textContent = 'Errore: ' + err.message;
+    document.getElementById('adaptError').style.display = '';
+  });
+}
+function applyAdaptations() {
+  const selected = [...document.querySelectorAll('.adapt-cb:checked')].map(cb => adaptProposals[parseInt(cb.value)]);
+  if (!selected.length) return;
+  const btn = document.getElementById('applyAdaptBtn');
+  btn.disabled = true; btn.textContent = 'Applico…';
+  fetch('/ai/plan/' + PLAN_ID + '/apply-adaptations', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ adattamenti: selected })
+  }).then(r => r.json()).then(data => {
+    if (data.ok) location.reload();
+    else throw new Error(data.error || 'Errore');
+  }).catch(err => {
+    document.getElementById('adaptError').textContent = 'Errore: ' + err.message;
+    document.getElementById('adaptError').style.display = '';
+    btn.disabled = false; btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Applica selezionate';
+  });
+}
+
+// ── Generazione: overlay + auto settimane ──
+document.getElementById('gen-form').addEventListener('submit', () => {
+  document.getElementById('loading-overlay').classList.add('active');
+});
+function calcWeeks(dateStr) {
+  if (!dateStr) return null;
+  const days = Math.round((new Date(dateStr) - new Date().setHours(0,0,0,0)) / 86400000);
+  return days > 0 ? Math.min(52, Math.max(4, Math.floor(days / 7))) : null;
+}
+const raceEl = document.getElementById('raceDateInput');
+const weeksEl = document.getElementById('totalWeeksInput');
+const hintEl = document.getElementById('weeksFromDate');
+function onDate() {
+  const w = calcWeeks(raceEl.value);
+  if (w) { weeksEl.value = w; hintEl.textContent = '→ ' + w + ' settimane dalla data'; }
+  else hintEl.textContent = '';
+}
+raceEl.addEventListener('change', onDate);
+if (raceEl.value) onDate();
+</script>
+{% endblock %}

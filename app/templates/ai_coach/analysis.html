@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Analisi AI – {{ activity.title or activity.activity_type.value }}{% endblock %}
+{% block page_title %}Analisi AI sessione{% endblock %}
+
+{% block top_actions %}
+<a href="/activities/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Attività
+</a>
+<a href="/ai/" class="btn btn-sm btn-outline-primary">
+  <i class="bi bi-chat-dots me-1"></i>Continua con coach
+</a>
+{% endblock %}
+
+{% block content %}
+{% set h = activity.duration_seconds // 3600 %}
+{% set m = (activity.duration_seconds % 3600) // 60 %}
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+
+    {# ── Header attività ─────────────────────────────────────────────── #}
+    <div class="card mb-4"
+         style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3">
+          <div>
+            {% set icons = {'RUN':'bi-person-walking','BIKE':'bi-bicycle','SWIM':'bi-water',
+                            'BRICK':'bi-lightning','STRENGTH':'bi-shield-fill','OTHER':'bi-activity'} %}
+            <i class="bi {{ icons.get(activity.activity_type.value, 'bi-activity') }}"
+               style="font-size:2rem;color:#3b82f6"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="text-white mb-0">{{ activity.title or activity.activity_type.value }}</h5>
+            <div class="text-secondary small">{{ activity.date.strftime('%A %d %B %Y') }}</div>
+          </div>
+        </div>
+
+        <div class="row g-3 mt-2">
+          <div class="col-3 text-center">
+            <div class="text-secondary" style="font-size:.7rem">DURATA</div>
+            <div class="text-white fw-bold">{{ h }}h{{ '%02d'|format(m) }}m</div>
+          </div>
+          {% if activity.tss %}
+          <div class="col-3 text-center">
+            <div class="text-secondary" style="font-size:.7rem">TSS</div>
+            <div class="text-warning fw-bold">{{ '%.0f'|format(activity.tss) }}</div>
+          </div>
+          {% endif %}
+          {% if activity.distance_meters %}
+          <div class="col-3 text-center">
+            <div class="text-secondary" style="font-size:.7rem">DISTANZA</div>
+            <div class="text-white fw-bold">{{ '%.1f'|format(activity.distance_meters/1000) }} km</div>
+          </div>
+          {% endif %}
+          {% if activity.avg_heart_rate %}
+          <div class="col-3 text-center">
+            <div class="text-secondary" style="font-size:.7rem">FC MEDIA</div>
+            <div class="text-red-400 fw-bold">{{ activity.avg_heart_rate }} bpm</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# ── Analisi AI ─────────────────────────────────────────────────── #}
+    <div class="card"
+         style="background:#0d1117;border:1px solid rgba(59,130,246,.2);border-radius:12px">
+      <div class="card-header d-flex align-items-center gap-2"
+           style="background:transparent;border-bottom:1px solid rgba(255,255,255,.07)">
+        <span style="font-size:1.2rem">🤖</span>
+        <span class="text-white fw-semibold">Analisi IRON Coach</span>
+        <span class="badge bg-primary ms-1" style="font-size:.65rem">AI</span>
+      </div>
+      <div class="card-body" id="analysis-body"
+           style="color:#e2e8f0;line-height:1.7;font-size:.9rem">
+        {{ analysis }}
+      </div>
+    </div>
+
+    {# ── Azioni ──────────────────────────────────────────────────────── #}
+    <div class="d-flex gap-2 mt-3">
+      <a href="/ai/?q={{ ('Approfondisci l\'analisi di questa sessione: ' + (activity.title or activity.activity_type.value) + ' del ' + activity.date.strftime('%d/%m/%Y')) | urlencode }}"
+         class="btn btn-outline-primary">
+        <i class="bi bi-chat-dots me-1"></i>Chiedi al coach
+      </a>
+      <a href="/activities/" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Torna alle attività
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script>
+  const body = document.getElementById('analysis-body');
+  body.innerHTML = marked.parse(body.textContent);
+</script>
+{% endblock %}

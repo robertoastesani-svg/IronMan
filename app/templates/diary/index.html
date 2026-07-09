@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}Diario atleta – IronMan{% endblock %}
+{% block page_title %}Diario atleta{% endblock %}
+
+{% block styles %}
+<style>
+.scale-btn { width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.15);background:transparent;color:#9ca3af;font-weight:700;font-size:.85rem;cursor:pointer;transition:all .15s; }
+.scale-btn:hover { border-color:#3b82f6;color:#fff; }
+.scale-btn.sel-rpe          { background:#ef4444;border-color:#ef4444;color:#fff; }
+.scale-btn.sel-mood         { background:#10b981;border-color:#10b981;color:#fff; }
+.scale-btn.sel-sleep_quality{ background:#3b82f6;border-color:#3b82f6;color:#fff; }
+.scale-btn.sel-legs_fatigue { background:#f59e0b;border-color:#f59e0b;color:#fff; }
+.scale-btn.sel-energy_level { background:#f59e0b;border-color:#f59e0b;color:#000; }
+.scale-btn.sel-stress_level { background:#ef4444;border-color:#ef4444;color:#fff; }
+.diary-row { background:#1e293b;border-radius:8px;padding:.6rem .9rem;border:1px solid rgba(255,255,255,.06);margin-bottom:3px;font-size:.8rem; }
+.indicator { display:inline-block;width:8px;height:8px;border-radius:50%; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- Form ----------------------------------------------------------------->
+  <div class="col-lg-5">
+    <div class="card border-0" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+      <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <strong class="text-white">
+            <i class="bi bi-pencil-square text-primary me-2"></i>
+            {% if selected_date == today %}
+              Oggi – {{ today.strftime('%d %B %Y') }}
+            {% else %}
+              {{ selected_date.strftime('%A %d %B %Y') }}
+            {% endif %}
+          </strong>
+          {% if today_entry %}
+          <span class="badge bg-success" style="font-size:.65rem">Aggiornamento</span>
+          {% endif %}
+          {% if selected_date != today %}
+          <a href="/diary/" class="btn btn-sm btn-outline-secondary ms-auto" style="font-size:.72rem;padding:2px 8px">
+            <i class="bi bi-calendar-event me-1"></i>Torna a oggi
+          </a>
+          {% endif %}
+        </div>
+        <!-- Date picker per selezionare un giorno diverso -->
+        <div class="mt-2 d-flex align-items-center gap-2">
+          <small class="text-secondary" style="white-space:nowrap">Cambia data:</small>
+          <input type="date" id="datePicker"
+                 value="{{ selected_date.isoformat() }}"
+                 max="{{ today.isoformat() }}"
+                 class="form-control form-control-sm"
+                 style="max-width:160px;background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff">
+        </div>
+      </div>
+      <div class="card-body">
+        <form method="post" action="/diary/">
+          <input type="hidden" name="entry_date" id="entryDateHidden" value="{{ selected_date.isoformat() }}">
+
+          {# RPE #}
+          <div class="mb-4">
+            <label class="form-label text-secondary small d-block">
+              <i class="bi bi-speedometer2 text-danger me-1"></i>RPE giornata
+              <span class="text-secondary ms-2" style="font-size:.7rem">(1=riposo assoluto · 10=sforzo massimale)</span>
+            </label>
+            <div class="d-flex gap-1 flex-wrap">
+              {% for v in range(1, 11) %}
+              <button type="button" class="scale-btn {{ 'sel-rpe' if today_entry and today_entry.rpe == v else '' }}"
+                      data-field="rpe" data-value="{{ v }}">{{ v }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" name="rpe" id="inp-rpe" value="{{ today_entry.rpe if today_entry and today_entry.rpe else '' }}">
+          </div>
+
+          {# FATICA GAMBE #}
+          <div class="mb-4">
+            <label class="form-label text-secondary small d-block">
+              <i class="bi bi-lightning-charge text-warning me-1"></i>Fatica gambe
+              <span class="text-secondary ms-2" style="font-size:.7rem">(1=fresche · 5=distrutte)</span>
+            </label>
+            <div class="d-flex gap-1">
+              {% for v in range(1, 6) %}
+              <button type="button" class="scale-btn {{ 'sel-legs_fatigue' if today_entry and today_entry.legs_fatigue == v else '' }}"
+                      data-field="legs_fatigue" data-value="{{ v }}">{{ v }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" name="legs_fatigue" id="inp-legs_fatigue" value="{{ today_entry.legs_fatigue if today_entry and today_entry.legs_fatigue else '' }}">
+          </div>
+
+          {# UMORE #}
+          <div class="mb-4">
+            <label class="form-label text-secondary small d-block">
+              <i class="bi bi-emoji-smile text-success me-1"></i>Umore generale
+              <span class="text-secondary ms-2" style="font-size:.7rem">(1=male · 5=ottimo)</span>
+            </label>
+            <div class="d-flex gap-1">
+              {% for v, emoji in [(1,'😩'),(2,'😕'),(3,'😐'),(4,'🙂'),(5,'😁')] %}
+              <button type="button" class="scale-btn {{ 'sel-mood' if today_entry and today_entry.mood == v else '' }}"
+                      data-field="mood" data-value="{{ v }}" style="font-size:1.2rem;width:42px;height:42px">{{ emoji }}</button>
+              {% endfor %}
+            </div>
+            <input type="hidden" name="mood" id="inp-mood" value="{{ today_entry.mood if today_entry and today_entry.mood else '' }}">
+          </div>
+
+          {# SONNO #}
+          <div class="row g-3 mb-4">
+            <div class="col-6">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-moon-stars text-primary me-1"></i>Ore di sonno
+              </label>
+              <input type="number" name="sleep_hours" min="2" max="14" step="0.5"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     placeholder="7.5"
+                     value="{{ today_entry.sleep_hours if today_entry and today_entry.sleep_hours else '' }}">
+            </div>
+            <div class="col-6">
+              <label class="form-label text-secondary small">
+                Qualità sonno
+                <span class="text-secondary" style="font-size:.68rem">(1-5)</span>
+              </label>
+              <div class="d-flex gap-1 mt-1">
+                {% for v in range(1, 6) %}
+                <button type="button" class="scale-btn {{ 'sel-sleep_quality' if today_entry and today_entry.sleep_quality == v else '' }}"
+                        data-field="sleep_quality" data-value="{{ v }}" style="width:30px;height:30px;font-size:.75rem">{{ v }}</button>
+                {% endfor %}
+              </div>
+              <input type="hidden" name="sleep_quality" id="inp-sleep_quality" value="{{ today_entry.sleep_quality if today_entry and today_entry.sleep_quality else '' }}">
+            </div>
+          </div>
+
+          {# ENERGIA & STRESS #}
+          <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label text-secondary small d-block">
+                <i class="bi bi-battery-charging text-warning me-1"></i>Energia
+                <span class="text-secondary ms-2" style="font-size:.7rem">(1=esausto · 10=al massimo)</span>
+              </label>
+              <div class="d-flex gap-1 flex-wrap">
+                {% for v in range(1, 11) %}
+                <button type="button" class="scale-btn {{ 'sel-energy_level' if today_entry and today_entry.energy_level == v else '' }}"
+                        data-field="energy_level" data-value="{{ v }}">{{ v }}</button>
+                {% endfor %}
+              </div>
+              <input type="hidden" name="energy_level" id="inp-energy_level" value="{{ today_entry.energy_level if today_entry and today_entry.energy_level else '' }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label text-secondary small d-block">
+                <i class="bi bi-thermometer-half text-danger me-1"></i>Stress
+                <span class="text-secondary ms-2" style="font-size:.7rem">(1=rilassato · 10=sotto pressione)</span>
+              </label>
+              <div class="d-flex gap-1 flex-wrap">
+                {% for v in range(1, 11) %}
+                <button type="button" class="scale-btn {{ 'sel-stress_level' if today_entry and today_entry.stress_level == v else '' }}"
+                        data-field="stress_level" data-value="{{ v }}">{{ v }}</button>
+                {% endfor %}
+              </div>
+              <input type="hidden" name="stress_level" id="inp-stress_level" value="{{ today_entry.stress_level if today_entry and today_entry.stress_level else '' }}">
+            </div>
+          </div>
+
+          {# PESO + IDRATAZIONE #}
+          <div class="row g-3 mb-4">
+            <div class="col-6">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-graph-up text-info me-1"></i>Peso (kg)
+              </label>
+              <input type="number" name="body_weight" min="30" max="300" step="0.1"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     placeholder="70.5"
+                     value="{{ today_entry.body_weight if today_entry and today_entry.body_weight else '' }}">
+            </div>
+            <div class="col-6">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-droplet text-primary me-1"></i>Acqua (bicchieri)
+              </label>
+              <input type="number" name="hydration_glasses" min="0" max="20"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     placeholder="8"
+                     value="{{ today_entry.hydration_glasses if today_entry and today_entry.hydration_glasses else '' }}">
+            </div>
+          </div>
+
+          {# PASSI + STRETCHING #}
+          <div class="row g-3 mb-4">
+            <div class="col-7">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-person-walking text-success me-1"></i>Passi giornalieri
+              </label>
+              <input type="number" name="steps_count" min="0" max="60000" step="100"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     placeholder="8000"
+                     value="{{ today_entry.steps_count if today_entry and today_entry.steps_count else '' }}">
+            </div>
+            <div class="col-5 d-flex align-items-end pb-1">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="stretching_done" id="stretchCheck"
+                       {{ 'checked' if today_entry and today_entry.stretching_done else '' }}>
+                <label class="form-check-label text-secondary small" for="stretchCheck">
+                  <i class="bi bi-arrows-angle-expand me-1"></i>Stretching fatto
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {# NOTE #}
+          <div class="mb-4">
+            <label class="form-label text-secondary small">Note libere</label>
+            <textarea name="notes" rows="3"
+                      class="form-control form-control-sm bg-dark text-white border-secondary"
+                      placeholder="Come mi sono sentito, dolori, motivazione…">{{ today_entry.notes if today_entry and today_entry.notes else '' }}</textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-check2 me-1"></i>
+            {% if selected_date == today %}Salva giornata{% else %}Salva {{ selected_date.strftime('%d/%m/%Y') }}{% endif %}
+          </button>
+
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grafico + storico --------------------------------------------------->
+  <div class="col-lg-7">
+
+    <div class="card border-0 mb-3" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+      <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+        <strong class="text-white">Andamento 60 giorni</strong>
+        <div class="float-end d-flex gap-2" style="font-size:.7rem">
+          <span><span class="indicator" style="background:#ef4444"></span> RPE</span>
+          <span><span class="indicator" style="background:#10b981"></span> Umore</span>
+          <span><span class="indicator" style="background:#f59e0b"></span> Gambe</span>
+          <span><span class="indicator" style="background:rgba(59,130,246,.6)"></span> Sonno (h)</span>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <div id="diary-chart" style="height:260px"></div>
+      </div>
+    </div>
+
+    <!-- Storico voci -->
+    <div class="card border-0" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+      <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+        <strong class="text-white">Storico voci</strong>
+      </div>
+      <div class="card-body p-2">
+        {% if not history %}
+        <p class="text-secondary text-center py-3 my-0">Nessuna voce ancora. Salva la prima giornata!</p>
+        {% else %}
+        {% for h in history %}
+        <div class="diary-row d-flex align-items-start gap-2 flex-wrap">
+          <div style="min-width:70px">
+            <div class="text-white fw-bold">{{ h.date.strftime('%d/%m') }}</div>
+            <div class="text-secondary" style="font-size:.65rem">{{ h.date.strftime('%a') }}</div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap flex-grow-1">
+            {% if h.rpe is not none %}
+            <span class="badge" style="background:rgba(239,68,68,.2);color:#ef4444">RPE {{ h.rpe }}</span>
+            {% endif %}
+            {% if h.mood is not none %}
+            {% set mood_emoji = {1:'😩',2:'😕',3:'😐',4:'🙂',5:'😁'} %}
+            <span class="badge bg-secondary">{{ mood_emoji.get(h.mood,'—') }} {{ h.mood }}/5</span>
+            {% endif %}
+            {% if h.legs_fatigue is not none %}
+            <span class="badge" style="background:rgba(245,158,11,.2);color:#f59e0b">Gambe {{ h.legs_fatigue }}/5</span>
+            {% endif %}
+            {% if h.sleep_hours is not none %}
+            <span class="badge" style="background:rgba(59,130,246,.2);color:#60a5fa">
+              <i class="bi bi-moon-stars me-1" style="font-size:.65rem"></i>{{ h.sleep_hours }}h
+            </span>
+            {% endif %}
+            {% if h.body_weight is not none %}
+            <span class="badge bg-secondary">{{ h.body_weight }} kg</span>
+            {% endif %}
+            {% if h.notes %}
+            <span class="text-secondary" style="font-size:.72rem;font-style:italic">
+              "{{ h.notes[:60] }}{% if h.notes|length > 60 %}…{% endif %}"
+            </span>
+            {% endif %}
+          </div>
+          <div class="d-flex gap-2 align-items-center flex-shrink-0">
+            <a href="/diary/?entry_date={{ h.date.isoformat() }}"
+               class="btn btn-link p-0 text-info" style="font-size:.75rem" title="Modifica">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="/diary/{{ h.id }}/delete">
+              <button type="submit" class="btn btn-link text-secondary p-0" style="font-size:.75rem"
+                      onclick="return confirm('Eliminare questo log?')">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const cfg = {{ chart_json | safe }};
+Plotly.newPlot('diary-chart', cfg.data, cfg.layout, {responsive:true, displayModeBar:false});
+
+// Date picker – naviga alla data selezionata
+document.getElementById('datePicker').addEventListener('change', function() {
+  const d = this.value;
+  if (d) window.location.href = '/diary/?entry_date=' + d;
+});
+
+// Scale buttons logic
+document.querySelectorAll('.scale-btn[data-field]').forEach(btn => {
+  btn.addEventListener('click', function() {
+    const field = this.dataset.field;
+    const val   = this.dataset.value;
+    document.querySelectorAll(`.scale-btn[data-field="${field}"]`).forEach(b => b.classList.remove(`sel-${field}`));
+    this.classList.add(`sel-${field}`);
+    document.getElementById(`inp-${field}`).value = val;
+  });
+});
+</script>
+{% endblock %}

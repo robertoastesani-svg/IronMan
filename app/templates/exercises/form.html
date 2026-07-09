@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Modifica' if exercise else 'Nuovo' }} Esercizio – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if exercise else 'Nuovo' }} Esercizio{% endblock %}
+
+{% block top_actions %}
+<a href="/exercises/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Libreria
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card bg-dark border-0" style="background:#1e293b!important;border-radius:12px">
+      <div class="card-body p-4">
+
+        <form method="post"
+              action="{% if exercise %}/exercises/{{ exercise.id }}/edit{% else %}/exercises/new{% endif %}">
+
+          <div class="row g-3">
+
+            <!-- Nome -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">Nome esercizio *</label>
+              <input type="text" name="name" required
+                     class="form-control bg-dark text-white border-secondary"
+                     placeholder="es. Air Squat"
+                     value="{{ exercise.name if exercise else '' }}">
+            </div>
+
+            <!-- Fase e Categoria -->
+            <div class="col-6">
+              <label class="form-label text-secondary small">Fase del piano</label>
+              <select name="phase" class="form-select bg-dark text-white border-secondary">
+                <option value="1" {{ 'selected' if exercise and exercise.phase == '1' }}>Fase 1 – Risveglio</option>
+                <option value="2" {{ 'selected' if exercise and exercise.phase == '2' }}>Fase 2 – Costruzione</option>
+                <option value="3" {{ 'selected' if exercise and exercise.phase == '3' }}>Fase 3 – Consolidamento</option>
+                <option value="all" {{ 'selected' if (not exercise) or (exercise and exercise.phase == 'all') }}>Tutte le fasi</option>
+              </select>
+            </div>
+
+            <div class="col-6">
+              <label class="form-label text-secondary small">Categoria</label>
+              <select name="category" class="form-select bg-dark text-white border-secondary">
+                <option value="strength" {{ 'selected' if exercise and exercise.category == 'strength' }}>Forza</option>
+                <option value="core" {{ 'selected' if exercise and exercise.category == 'core' }}>Core</option>
+                <option value="mobility" {{ 'selected' if exercise and exercise.category == 'mobility' }}>Mobilità</option>
+                <option value="cardio" {{ 'selected' if exercise and exercise.category == 'cardio' }}>Cardio</option>
+                <option value="other" {{ 'selected' if exercise and exercise.category == 'other' }}>Altro</option>
+              </select>
+            </div>
+
+            <!-- Serie e Reps/Durata -->
+            <div class="col-4">
+              <label class="form-label text-secondary small">Serie</label>
+              <input type="number" name="sets" min="1" max="20"
+                     class="form-control bg-dark text-white border-secondary"
+                     placeholder="3"
+                     value="{{ exercise.sets if exercise and exercise.sets else '' }}">
+            </div>
+
+            <div class="col-8">
+              <label class="form-label text-secondary small">Ripetizioni / Durata</label>
+              <input type="text" name="reps_or_duration"
+                     class="form-control bg-dark text-white border-secondary"
+                     placeholder='es. "12", "30 sec", "10/gamba"'
+                     value="{{ exercise.reps_or_duration if exercise and exercise.reps_or_duration else '' }}">
+            </div>
+
+            <!-- Muscoli -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">Muscoli coinvolti</label>
+              <input type="text" name="muscles"
+                     class="form-control bg-dark text-white border-secondary"
+                     placeholder="es. Quadricipiti, glutei, core"
+                     value="{{ exercise.muscles if exercise and exercise.muscles else '' }}">
+            </div>
+
+            <!-- Descrizione -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">
+                Descrizione / Istruzioni <span class="text-secondary" style="font-size:.7rem">(passo-passo)</span>
+              </label>
+              <textarea name="description" rows="5"
+                        class="form-control bg-dark text-white border-secondary"
+                        placeholder="Istruzioni passo-passo per eseguire correttamente l'esercizio…">{{ exercise.description if exercise and exercise.description else '' }}</textarea>
+            </div>
+
+            <!-- Focus coaching -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-bullseye text-warning me-1"></i>Focus / Cue coaching
+              </label>
+              <textarea name="focus" rows="2"
+                        class="form-control bg-dark text-white border-secondary"
+                        placeholder="Il cue tecnico più importante da ricordare durante l'esecuzione…">{{ exercise.focus if exercise and exercise.focus else '' }}</textarea>
+            </div>
+
+            <!-- Varianti / modifiche -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-tools text-info me-1"></i>Varianti / Note infortuni
+              </label>
+              <textarea name="modifications" rows="2"
+                        class="form-control bg-dark text-white border-secondary"
+                        placeholder="Come modificare l'esercizio in caso di infortuni o per regredire/progredire…">{{ exercise.modifications if exercise and exercise.modifications else '' }}</textarea>
+            </div>
+
+            <!-- Video URL -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">URL video (opzionale)</label>
+              <input type="url" name="video_url"
+                     class="form-control bg-dark text-white border-secondary"
+                     placeholder="https://youtube.com/…"
+                     value="{{ exercise.video_url if exercise and exercise.video_url else '' }}">
+            </div>
+
+          </div>
+
+          <!-- Actions -->
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-check2 me-1"></i>{{ 'Salva modifiche' if exercise else 'Crea esercizio' }}
+            </button>
+            <a href="/exercises/" class="btn btn-outline-secondary">Annulla</a>
+            {% if exercise %}
+            <form method="post" action="/exercises/{{ exercise.id }}/delete" class="ms-auto">
+              <button type="submit" class="btn btn-outline-danger btn-sm"
+                      onclick="return confirm('Eliminare questo esercizio?')">
+                <i class="bi bi-trash3 me-1"></i>Elimina
+              </button>
+            </form>
+            {% endif %}
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

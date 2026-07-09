@@ -1,0 +1,477 @@
+{% extends "base.html" %}
+
+{% block title %}Calendario – {{ plan.name }}{% endblock %}
+{% block page_title %}Calendario Piano{% endblock %}
+
+{% block top_actions %}
+<a href="/programs/{{ plan.id }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-list-ul me-1"></i>Settimane
+</a>
+<a href="/programs/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-journal-richtext me-1"></i>Piani
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+/* ── Calendar grid ──────────────────────────────────────────────────────── */
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-header-cell {
+  text-align: center;
+  font-size: .68rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: #6b7280;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.cal-cell {
+  min-height: 96px;
+  background: #1e293b;
+  border-radius: 8px;
+  padding: 6px;
+  border: 1px solid transparent;
+  transition: border-color .15s;
+  position: relative;
+}
+.cal-cell:hover { border-color: rgba(255,255,255,.15); }
+.cal-cell.empty { background: #111827; }
+.cal-cell.out-of-plan { background: #0f172a; opacity: .45; }
+.cal-cell.is-today {
+  border: 2px solid #f59e0b !important;
+  background: rgba(245,158,11,.08) !important;
+}
+.cal-cell.is-past { opacity: .6; }
+
+.cal-day-num {
+  font-size: .78rem;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  line-height: 1;
+}
+.cal-cell.is-today .cal-day-num { color: #f59e0b; }
+
+/* sport pill small */
+.sp {
+  display: block;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: .64rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 2px;
+  line-height: 1.3;
+  transition: opacity .12s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp:hover { opacity: .75; text-decoration: none; }
+.sp.done { opacity: .45; text-decoration: line-through; }
+
+.sp-RUN      { background:#10b981; color:#fff; }
+.sp-BIKE     { background:#3b82f6; color:#fff; }
+.sp-SWIM     { background:#06b6d4; color:#fff; }
+.sp-STRENGTH { background:#f59e0b; color:#000; }
+.sp-BRICK    { background:#8b5cf6; color:#fff; }
+.sp-REST     { background:#273548; color:#6b7280; font-style:italic; }
+.sp-OTHER    { background:#374151; color:#d1d5db; }
+
+/* Attività reali: bordo tratteggiato + leggermente trasparente */
+.sp-actual {
+  border: 1.5px solid currentColor;
+  opacity: .85;
+  background: transparent !important;
+  padding: 1px 5px;
+}
+.sp-actual.sp-RUN      { color:#10b981; }
+.sp-actual.sp-BIKE     { color:#3b82f6; }
+.sp-actual.sp-SWIM     { color:#06b6d4; }
+.sp-actual.sp-STRENGTH { color:#f59e0b; }
+.sp-actual.sp-BRICK    { color:#8b5cf6; }
+.sp-actual.sp-OTHER    { color:#9ca3af; }
+
+/* ── Phase legend bar ────────────────────────────────────────────────────── */
+.phase-bar { height:6px; border-radius:3px; }
+.phase-bar-1 { background:#10b981; }
+.phase-bar-2 { background:#3b82f6; }
+.phase-bar-3 { background:#a78bfa; }
+
+/* ── Today marker ────────────────────────────────────────────────────────── */
+.today-pulse {
+  display:inline-block;
+  width:8px; height:8px;
+  border-radius:50%;
+  background:#f59e0b;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:.4; transform:scale(1.4); }
+}
+
+/* ── Month nav tabs ──────────────────────────────────────────────────────── */
+.month-tab {
+  background:transparent !important;
+  border:none !important;
+  color:#9ca3af;
+  padding:.45rem 1rem;
+  border-radius:8px;
+}
+.month-tab:hover { background:rgba(255,255,255,.06) !important; color:#e2e8f0; }
+.month-tab.active { background:rgba(59,130,246,.2) !important; color:#93c5fd !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Header piano -->
+<div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+  <div>
+    <h5 class="text-white mb-0">{{ plan.name }}</h5>
+    <div class="small text-secondary">
+      {% if plan.start_date %}
+        <i class="bi bi-play-circle me-1"></i>Inizio {{ plan.start_date.strftime('%d %b %Y') }}
+        &nbsp;·&nbsp;
+        <i class="bi bi-flag me-1"></i>Fine {{ plan_end_date.strftime('%d %b %Y') if plan_end_date else '—' }}
+      {% endif %}
+      &nbsp;·&nbsp;{{ plan.total_weeks }} settimane
+    </div>
+  </div>
+  {% if plan.is_active %}
+  <span class="badge bg-success ms-auto">Piano attivo</span>
+  {% endif %}
+  <a href="/ai/" class="btn btn-sm btn-outline-primary ms-auto">
+    <i class="bi bi-robot me-1"></i>Chiedi al Coach
+  </a>
+</div>
+
+<!-- Legenda fasi -->
+<div class="row g-2 mb-4">
+  {% for label, cls, weeks_range in [('Fase 1 – Risveglio','phase-bar-1','Sett. 1-3'),('Fase 2 – Costruzione','phase-bar-2','Sett. 4-6'),('Fase 3 – Consolidamento','phase-bar-3','Sett. 7-9')] %}
+  <div class="col-4">
+    <div class="phase-bar {{ cls }} mb-1"></div>
+    <div style="font-size:.72rem" class="text-secondary">
+      <strong class="text-white">{{ label }}</strong> · {{ weeks_range }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Legenda pianificato vs eseguito -->
+<div class="d-flex gap-3 mb-3 align-items-center flex-wrap" style="font-size:.75rem">
+  <span class="text-secondary">Legenda:</span>
+  <span><span style="display:inline-block;width:14px;height:10px;border-radius:3px;background:#10b981;vertical-align:middle"></span> Sessione pianificata</span>
+  <span><span style="display:inline-block;width:14px;height:10px;border-radius:3px;border:1.5px solid #10b981;vertical-align:middle"></span> Attività eseguita</span>
+  <span class="text-secondary ms-auto">
+    <i class="bi bi-check2 me-1"></i>Segna completata dal modal · Clic sulle pill per i dettagli
+  </span>
+</div>
+
+<!-- Month tabs -->
+<ul class="nav mb-3" id="monthTabs">
+  {% for m in months_data %}
+  <li class="nav-item">
+    <button class="month-tab nav-link {% if loop.first or (m.year == today.year and m.month == today.month) %}active{% endif %}"
+            data-bs-toggle="tab"
+            data-bs-target="#month-{{ m.year }}-{{ m.month }}">
+      {{ m.name }} {{ m.year if m.year != months_data[0].year else '' }}
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="tab-content">
+{% for m in months_data %}
+<div class="tab-pane fade {% if loop.first or (m.year == today.year and m.month == today.month) %}show active{% endif %}"
+     id="month-{{ m.year }}-{{ m.month }}">
+
+  <!-- Month header -->
+  <div class="d-flex align-items-center mb-3 gap-3">
+    <h6 class="text-white mb-0">{{ m.name }} {{ m.year }}</h6>
+    {% if m.year == today.year and m.month == today.month %}
+    <span class="today-pulse ms-1"></span>
+    <span class="text-secondary small">Oggi {{ today.strftime('%d') }}</span>
+    {% endif %}
+  </div>
+
+  <!-- Day headers -->
+  <div class="cal-grid mb-1">
+    {% for d in ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'] %}
+    <div class="cal-header-cell">{{ d }}</div>
+    {% endfor %}
+  </div>
+
+  <!-- Calendar weeks -->
+  <div class="cal-grid">
+    {% for week in m.weeks %}
+    {% for cell in week %}
+
+    {% if cell.day == 0 %}
+    <div class="cal-cell empty"></div>
+    {% else %}
+    <div class="cal-cell
+                {{ 'is-today' if cell.is_today else '' }}
+                {{ 'is-past' if cell.is_past and not cell.is_today else '' }}
+                {{ 'out-of-plan' if not cell.in_plan else '' }}">
+
+      <div class="cal-day-num">
+        {{ cell.day }}
+        {% if cell.is_today %}<span class="today-pulse ms-1" style="width:6px;height:6px"></span>{% endif %}
+      </div>
+
+      {% for sess in cell.sessions %}
+      {% if sess.sport != 'REST' %}
+      <a href="#" class="sp sp-{{ sess.sport }} {{ 'done' if sess.completed else '' }}"
+         onclick="openCalModal({{ sess.id }}, '{{ cell.date_iso }}'); return false;"
+         title="{{ sess.title }}">
+        {{ sess.title[:22] }}{% if sess.title|length > 22 %}…{% endif %}
+      </a>
+      {% endif %}
+      {% endfor %}
+
+      {# Mostra REST solo se non ci sono altre sessioni pianificate #}
+      {% set non_rest = cell.sessions | selectattr('sport', 'ne', 'REST') | list %}
+      {% if not non_rest %}
+        {% for sess in cell.sessions %}
+        {% if sess.sport == 'REST' %}
+        <span class="sp sp-REST">{{ sess.title[:20] }}</span>
+        {% endif %}
+        {% endfor %}
+      {% endif %}
+
+      {# Attività reali eseguite #}
+      {% for act in cell.get('activities', []) %}
+      <a href="/activities" class="sp sp-actual sp-{{ act.sport }}"
+         title="✓ {{ act.title }}{% if act.tss %} · TSS {{ act.tss }}{% endif %}">
+        <i class="bi bi-check2" style="font-size:.6rem"></i> {{ act.title[:20] }}
+      </a>
+      {% endfor %}
+
+    </div>
+    {% endif %}
+
+    {% endfor %}
+    {% endfor %}
+  </div>
+
+  <!-- Riepilogo settimane del mese -->
+  <div class="mt-3 d-flex flex-wrap gap-2">
+    {% for week in m.weeks %}
+      {% set has_sessions = namespace(v=false) %}
+      {% for cell in week %}
+        {% if cell.day > 0 and cell.in_plan and cell.sessions %}
+          {% set has_sessions.v = true %}
+        {% endif %}
+      {% endfor %}
+      {% if has_sessions.v %}
+        {% set week_tss = namespace(v=0) %}
+        {% set week_done = namespace(v=0) %}
+        {% set week_tot = namespace(v=0) %}
+        {% for cell in week %}
+          {% for s in cell.sessions %}
+            {% if s.target_tss %} {% set week_tss.v = week_tss.v + s.target_tss %} {% endif %}
+            {% if s.sport != 'REST' %} {% set week_tot.v = week_tot.v + 1 %} {% endif %}
+            {% if s.completed and s.sport != 'REST' %} {% set week_done.v = week_done.v + 1 %} {% endif %}
+          {% endfor %}
+        {% endfor %}
+        {% set first_day_with_sessions = namespace(v=0) %}
+        {% for cell in week %}{% if cell.day > 0 and first_day_with_sessions.v == 0 %}{% set first_day_with_sessions.v = cell.day %}{% endif %}{% endfor %}
+        <div class="badge bg-secondary" style="font-size:.7rem">
+          W del {{ first_day_with_sessions.v }}/{{ m.month }}
+          {% if week_tss.v > 0 %} · TSS {{ week_tss.v | round | int }}{% endif %}
+          {% if week_tot.v > 0 %} · {{ week_done.v }}/{{ week_tot.v }} ✓{% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+</div>
+{% endfor %}
+</div>
+
+<!-- Modal dettaglio sessione -->
+<div class="modal fade" id="calModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <div>
+          <span id="calModalSport" class="badge me-2"></span>
+          <span id="calModalTitle" class="text-white fw-bold"></span>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="calModalMeta" class="mb-3 d-flex flex-wrap gap-2"></div>
+        <div id="calModalDetail" class="text-secondary small" style="line-height:1.7"></div>
+
+        <!-- Sezione esercizi (visibile solo se ci sono esercizi collegati) -->
+        <div id="calModalExSection" class="mt-3 pt-3" style="display:none;border-top:1px solid #1e293b">
+          <div class="d-flex align-items-center mb-2 gap-2">
+            <span style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em">
+              <i class="bi bi-lightning-charge-fill me-1" style="color:#f59e0b"></i>Esercizi
+            </span>
+            <span id="calExCount" class="badge bg-secondary" style="font-size:.6rem"></span>
+          </div>
+          <div id="calModalExList"></div>
+        </div>
+
+        <!-- Mappa muscolare (guida) -->
+        <div class="mt-3 pt-3" style="border-top:1px solid #1e293b">
+          {% include 'partials/muscle_map.html' %}
+        </div>
+      </div>
+      <div class="modal-footer border-secondary d-flex justify-content-between">
+        <div class="d-flex gap-2">
+          <form id="calCompleteForm" method="post">
+            <button type="submit" class="btn btn-sm" id="calCompleteBtn">
+              <i class="bi bi-check2-circle me-1"></i><span id="calCompleteTxt">Segna completata</span>
+            </button>
+          </form>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="#" id="calEditBtn" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-pencil me-1"></i>Modifica
+          </a>
+          <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script>
+const sessions = {{ sessions_json | tojson }};
+const planId = {{ plan.id }};
+const sportColors = {
+  RUN:'#10b981', BIKE:'#3b82f6', SWIM:'#06b6d4',
+  STRENGTH:'#f59e0b', BRICK:'#8b5cf6', REST:'#374151', OTHER:'#4b5563'
+};
+const catColors = {
+  strength:'#b45309', core:'#0891b2', mobility:'#059669', cardio:'#dc2626', other:'#374151'
+};
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleEx(i) {
+  const body = document.getElementById('exBody' + i);
+  const chev = document.getElementById('exChev' + i);
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  chev.style.transform = open ? '' : 'rotate(180deg)';
+}
+
+function renderExercises(exercises) {
+  const section = document.getElementById('calModalExSection');
+  const list    = document.getElementById('calModalExList');
+  const count   = document.getElementById('calExCount');
+
+  if (!exercises || exercises.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+
+  section.style.display = '';
+  count.textContent = exercises.length;
+
+  list.innerHTML = exercises.map(function(ex, i) {
+    const color = catColors[ex.category] || '#374151';
+    const reps  = ex.sets ? ex.sets + '×' + (ex.reps_or_duration || '') : (ex.reps_or_duration || '');
+
+    let body = '';
+    if (ex.muscles)
+      body += '<div style="font-size:.72rem;color:#64748b;margin-bottom:7px"><i class="bi bi-person-fill me-1"></i>' + esc(ex.muscles) + '</div>';
+    if (ex.description)
+      body += '<div style="font-size:.78rem;color:#94a3b8;line-height:1.65;margin-bottom:8px;white-space:pre-line">' + esc(ex.description) + '</div>';
+    if (ex.focus)
+      body += '<div style="font-size:.74rem;background:#1a2537;border-radius:6px;padding:7px 10px;margin-bottom:6px;border-left:3px solid #f59e0b">'
+            + '<span style="color:#fbbf24;font-weight:600"><i class="bi bi-bullseye me-1"></i>Focus</span>'
+            + '<div style="color:#94a3b8;margin-top:3px;white-space:pre-line">' + esc(ex.focus) + '</div></div>';
+    if (ex.modifications)
+      body += '<div style="font-size:.74rem;background:#1a2537;border-radius:6px;padding:7px 10px;margin-bottom:6px;border-left:3px solid #06b6d4">'
+            + '<span style="color:#67e8f9;font-weight:600"><i class="bi bi-tools me-1"></i>Varianti</span>'
+            + '<div style="color:#94a3b8;margin-top:3px;white-space:pre-line">' + esc(ex.modifications) + '</div></div>';
+    if (ex.video_url)
+      body += '<a href="' + esc(ex.video_url) + '" target="_blank" rel="noopener noreferrer"'
+            + ' class="btn btn-sm btn-outline-danger w-100 mt-1" style="font-size:.78rem">'
+            + '<i class="bi bi-play-circle-fill me-1"></i>Video Tutorial</a>';
+
+    return '<div class="mb-1 rounded overflow-hidden" style="border:1px solid #1e293b">'
+      + '<button class="w-100 d-flex align-items-center gap-2 p-2" type="button"'
+      + ' style="background:#0f172a;border:none;color:#e2e8f0;cursor:pointer;text-align:left"'
+      + ' onclick="toggleEx(' + i + ')">'
+      + '<span class="badge px-1" style="font-size:.58rem;background:' + color + '">' + esc(ex.category) + '</span>'
+      + '<span style="font-size:.82rem;font-weight:600;flex:1">' + esc(ex.name) + '</span>'
+      + (reps ? '<span style="font-size:.7rem;color:#6b7280;flex-shrink:0">' + esc(reps) + '</span>' : '')
+      + '<i class="bi bi-chevron-down" id="exChev' + i + '" style="font-size:.65rem;color:#475569;transition:transform .2s;flex-shrink:0"></i>'
+      + '</button>'
+      + '<div id="exBody' + i + '" style="display:none;padding:10px 12px;background:#111827;border-top:1px solid #1e293b">'
+      + body
+      + '</div></div>';
+  }).join('');
+}
+
+function openCalModal(sid, dateIso) {
+  const s = sessions[sid];
+  if (!s) return;
+
+  // Sport badge
+  const sportEl = document.getElementById('calModalSport');
+  sportEl.textContent = s.sport;
+  sportEl.style.background = sportColors[s.sport] || '#6b7280';
+  sportEl.style.color = s.sport === 'STRENGTH' ? '#000' : '#fff';
+
+  document.getElementById('calModalTitle').textContent = s.title;
+
+  // Meta badges
+  let meta = '<span class="badge bg-secondary"><i class="bi bi-calendar3 me-1"></i>' + dateIso + '</span>';
+  if (s.zone)     meta += '<span class="badge bg-secondary">' + s.zone + '</span>';
+  if (s.duration) meta += '<span class="badge bg-secondary"><i class="bi bi-clock me-1"></i>' + s.duration + ' min</span>';
+  if (s.tss)      meta += '<span class="badge bg-secondary">TSS ' + Math.round(s.tss) + '</span>';
+  if (s.distance) meta += '<span class="badge bg-secondary">' + s.distance + ' km</span>';
+  if (s.completed) meta += '<span class="badge bg-success"><i class="bi bi-check2 me-1"></i>Completata</span>';
+  document.getElementById('calModalMeta').innerHTML = meta;
+
+  // Detail with marked.js
+  document.getElementById('calModalDetail').innerHTML = s.detail
+    ? marked.parse(s.detail)
+    : '<em class="text-secondary" style="font-size:.82rem">Nessun dettaglio.</em>';
+
+  // Esercizi
+  renderExercises(s.exercises);
+
+  // Mappa muscolare (guida, sola lettura)
+  if (window.paintMuscles) paintMuscles(s.muscle_groups);
+
+  // Complete button
+  document.getElementById('calCompleteForm').action = '/programs/' + planId + '/session/' + sid + '/complete';
+  const btn = document.getElementById('calCompleteBtn');
+  const txt = document.getElementById('calCompleteTxt');
+  if (s.completed) {
+    btn.className = 'btn btn-sm btn-outline-secondary';
+    txt.textContent = 'Segna non completata';
+  } else {
+    btn.className = 'btn btn-sm btn-success';
+    txt.textContent = '✓ Segna completata';
+  }
+
+  // Edit link
+  document.getElementById('calEditBtn').href = '/programs/' + planId + '/session/' + sid;
+
+  new bootstrap.Modal(document.getElementById('calModal')).show();
+}
+</script>
+{% endblock %}

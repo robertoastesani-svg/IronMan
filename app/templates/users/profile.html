@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Profilo & Obiettivi{% endblock %}
+{% block page_title %}Profilo & Obiettivi{% endblock %}
+
+{% block styles %}
+<style>
+.goal-cat { cursor:pointer;border-radius:10px;padding:.6rem .9rem;border:2px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);transition:all .15s;margin-bottom:.4rem; }
+.goal-cat:hover { border-color:rgba(139,92,246,.4); }
+.goal-cat.selected { border-color:#8b5cf6;background:rgba(139,92,246,.12); }
+.goal-type-btn { cursor:pointer;padding:.4rem .75rem;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:transparent;color:#9ca3af;font-size:.8rem;transition:all .12s; }
+.goal-type-btn:hover { border-color:#8b5cf6;color:#fff; }
+.goal-type-btn.active { background:#8b5cf6;border-color:#8b5cf6;color:#fff; }
+.section-header { font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#4b5563;padding:.8rem 0 .3rem;border-top:1px solid rgba(255,255,255,.05);margin-top:1rem; }
+.inp { background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff; }
+.inp:focus { background:#0f172a;border-color:#8b5cf6;color:#fff;box-shadow:0 0 0 2px rgba(139,92,246,.25); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-8">
+<form method="post" action="/users/profile">
+
+  {# ── Account ─────────────────────────────────────────────────────────────── #}
+  <div class="card mb-4" style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+    <div class="card-body">
+      <div class="section-header" style="border-top:none;margin-top:0;padding-top:0">Account</div>
+      <div class="row g-2">
+        <div class="col-6"><div class="text-secondary" style="font-size:.72rem">Username</div><div class="text-white">{{ user.username }}</div></div>
+        <div class="col-6"><div class="text-secondary" style="font-size:.72rem">Email</div><div class="text-white">{{ user.email }}</div></div>
+      </div>
+
+      <div class="section-header">Anagrafica</div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Nome completo</label>
+          <input type="text" name="full_name" class="form-control inp" value="{{ user.full_name or '' }}"/>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label text-secondary small">Data nascita</label>
+          <input type="date" name="date_of_birth" class="form-control inp" value="{{ user.date_of_birth or '' }}"/>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label text-secondary small">Altezza (cm)</label>
+          <input type="number" name="height_cm" class="form-control inp" min="100" max="230"
+                 value="{{ user.height_cm or '' }}"/>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label text-secondary small">Sesso</label>
+          <select name="gender" class="form-select inp">
+            <option value="">—</option>
+            {% for g in genders %}
+            <option value="{{ g }}" {% if user.gender and user.gender.value == g %}selected{% endif %}>{{ g|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      {# Stile di vita #}
+      <div class="section-header">Stile di vita</div>
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label text-secondary small">Livello attività quotidiana</label>
+          <select name="lifestyle" class="form-select inp">
+            <option value="">— Seleziona —</option>
+            {% for val, lbl in [('sedentario','Sedentario – lavoro da scrivania, poco movimento'),('leggero','Leggero – qualche passeggiata, lavoro in piedi'),('moderato','Moderato – attivo nella vita quotidiana'),('attivo','Attivo – sport 3-5x/settimana'),('molto_attivo','Molto attivo – sport quotidiano o lavoro fisico')] %}
+            <option value="{{ val }}" {% if user.lifestyle == val %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-7">
+          <label class="form-label text-secondary small">Note salute <span class="text-secondary">(infortuni, patologie, limitazioni)</span></label>
+          <textarea name="health_notes" rows="2" class="form-control inp"
+                    placeholder="Es. dolore al ginocchio sinistro, ipertensione lieve…">{{ user.health_notes or '' }}</textarea>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# ── Obiettivo principale ─────────────────────────────────────────────────── #}
+  <div class="card mb-4" style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+    <div class="card-body">
+      <div class="section-header" style="border-top:none;margin-top:0;padding-top:0">Obiettivo principale</div>
+
+      {# Categoria #}
+      {% set cats = [
+        ('endurance','🏊','Endurance & Gare',    ['ironman_full','ironman_70.3','olympic_triathlon','sprint_triathlon','marathon','half_marathon','granfondo','corsa','ciclismo','nuoto']),
+        ('body',     '⚖️','Corpo & Composizione', ['dimagrimento','massa_muscolare','tonificazione','ricomposizione']),
+        ('wellness', '🌿','Salute & Benessere',   ['benessere_generale','salute_cardiovascolare','riduzione_stress','miglior_sonno','energia_vitale','yoga']),
+        ('perf',     '💪','Forza & Performance',  ['forza_generale','postura','flessibilita','atletismo','sport_specifico','calisthenics']),
+        ('rehab',    '🩺','Riabilitazione',        ['riabilitazione','prevenzione_infortuni']),
+      ] %}
+
+      {# Labels per visualizzazione #}
+      {% set lbl = {
+        'ironman_full':'Ironman Full','ironman_70.3':'Ironman 70.3','olympic_triathlon':'Triathlon Olimpico',
+        'sprint_triathlon':'Sprint Triathlon','marathon':'Maratona','half_marathon':'Mezza Maratona',
+        'granfondo':'Granfondo','corsa':'Corsa','ciclismo':'Ciclismo','nuoto':'Nuoto',
+        'dimagrimento':'Perdita Peso','massa_muscolare':'Massa Muscolare','tonificazione':'Tonificazione',
+        'ricomposizione':'Ricomposizione','benessere_generale':'Benessere Generale',
+        'salute_cardiovascolare':'Salute Cardiovascolare','riduzione_stress':'Riduzione Stress',
+        'miglior_sonno':'Miglior Sonno','energia_vitale':'Energia Vitale','yoga':'Yoga',
+        'forza_generale':'Forza Generale','postura':'Postura','flessibilita':'Flessibilità',
+        'atletismo':'Atletismo','sport_specifico':'Sport Specifico','calisthenics':'Calisthenics',
+        'riabilitazione':'Riabilitazione','prevenzione_infortuni':'Prevenzione Infortuni',
+      } %}
+
+      {% set cur_type = user.goal_event_type.value if user.goal_event_type else '' %}
+      {% set cur_cat = '' %}
+      {% for cid, emoji, cname, types in cats %}
+        {% if cur_type in types %}{% set cur_cat = cid %}{% endif %}
+      {% endfor %}
+
+      <div class="row g-2 mb-3" id="catRow">
+        {% for cid, emoji, cname, types in cats %}
+        <div class="col-6 col-md-4">
+          <div class="goal-cat d-flex align-items-center gap-2 {{ 'selected' if cur_cat == cid else '' }}"
+               data-cat="{{ cid }}" onclick="selectCat('{{ cid }}')">
+            <span style="font-size:1.2rem">{{ emoji }}</span>
+            <span class="text-white" style="font-size:.82rem;font-weight:600">{{ cname }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {# Tipo specifico (visibile per categoria selezionata) #}
+      <input type="hidden" name="goal_event_type" id="goalTypeInput" value="{{ cur_type }}">
+      {% for cid, emoji, cname, types in cats %}
+      <div class="goal-type-group mb-3 {% if cur_cat != cid %}d-none{% endif %}" id="cat-{{ cid }}">
+        <div class="d-flex flex-wrap gap-2">
+          {% for t in types %}
+          <button type="button" class="goal-type-btn {{ 'active' if cur_type == t else '' }}"
+                  data-type="{{ t }}" onclick="selectType('{{ t }}')">
+            {{ lbl.get(t, t) }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Nome evento / descrizione breve</label>
+          <input type="text" name="goal_event_name" class="form-control inp"
+                 value="{{ user.goal_event_name or '' }}"
+                 placeholder="es. Maratona di Milano 2026, -10 kg entro estate…"/>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">Data target</label>
+          <input type="date" name="goal_event_date" class="form-control inp"
+                 value="{{ user.goal_event_date or '' }}"/>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">Valore target <span class="text-secondary">(kg, km…)</span></label>
+          <input type="number" name="goal_target_value" class="form-control inp" step="0.1"
+                 value="{{ user.goal_target_value or '' }}" placeholder="es. 75.0"/>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-secondary small">Descrizione obiettivo libera</label>
+          <textarea name="goal_custom_description" rows="2" class="form-control inp"
+                    placeholder="Descrivi il tuo obiettivo con le tue parole…">{{ user.goal_custom_description or '' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Parametri fisiologici (collapsible) ─────────────────────────────────── #}
+  <div class="card mb-4" style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer"
+         data-bs-toggle="collapse" data-bs-target="#physioSection">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-secondary" style="font-size:.75rem;letter-spacing:.08em;text-transform:uppercase">
+          Parametri fisiologici <span class="text-info" style="text-transform:none">(TSS avanzato)</span>
+        </span>
+        <i class="bi bi-chevron-down text-secondary"></i>
+      </div>
+    </div>
+    <div class="collapse {% if user.lactate_threshold_hr or user.functional_threshold_power %}show{% endif %}" id="physioSection">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label text-secondary small">FCmax (bpm)</label>
+            <input type="number" name="max_heart_rate" class="form-control inp"
+                   value="{{ user.max_heart_rate or '' }}" min="140" max="220"/>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-secondary small">FC riposo (bpm)</label>
+            <input type="number" name="resting_heart_rate" class="form-control inp"
+                   value="{{ user.resting_heart_rate or '' }}" min="30" max="80"/>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-secondary small">LTHR (bpm)</label>
+            <input type="number" name="lactate_threshold_hr" class="form-control inp"
+                   value="{{ user.lactate_threshold_hr or '' }}" min="100" max="200"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-secondary small">FTP (watt) <span class="text-secondary">– Ciclismo</span></label>
+            <input type="number" name="functional_threshold_power" class="form-control inp"
+                   value="{{ user.functional_threshold_power or '' }}" min="80" max="600"/>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label text-secondary small">Passo soglia (M:SS/km) <span class="text-secondary">– Corsa</span></label>
+            <input type="text" name="threshold_pace" class="form-control inp"
+                   value="{% if user.threshold_pace_per_km %}{{ '%d:%02d'|format(user.threshold_pace_per_km // 60, user.threshold_pace_per_km % 60) }}{% endif %}"
+                   placeholder="4:45" pattern="\d{1,2}:\d{2}"/>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── Integrazione FitManager (collapsible) ─────────────────────────────── #}
+  <div class="card mb-4" style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+    <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer"
+         data-bs-toggle="collapse" data-bs-target="#fitSection">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-secondary" style="font-size:.75rem;letter-spacing:.08em;text-transform:uppercase">
+          Integrazione FitManager PT
+          {% if user.fitness_persona_id %}<span class="badge bg-success ms-2" style="font-size:.65rem">Collegato</span>{% endif %}
+        </span>
+        <i class="bi bi-chevron-down text-secondary"></i>
+      </div>
+    </div>
+    <div class="collapse {% if user.fitness_persona_id %}show{% endif %}" id="fitSection">
+      <div class="card-body">
+        <label class="form-label text-secondary small">ID Persona FitManager (UUID)</label>
+        <input type="text" name="fitness_persona_id" class="form-control inp"
+               value="{{ user.fitness_persona_id or '' }}"
+               placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+               style="font-family:monospace;font-size:.85rem"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary flex-grow-1">
+      <i class="bi bi-floppy me-1"></i>Salva modifiche
+    </button>
+    <a href="/" class="btn btn-outline-secondary">Annulla</a>
+  </div>
+
+</form>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function selectCat(cid) {
+  document.querySelectorAll('.goal-cat').forEach(el => el.classList.remove('selected'));
+  document.querySelector('[data-cat="' + cid + '"]').classList.add('selected');
+  document.querySelectorAll('.goal-type-group').forEach(el => el.classList.add('d-none'));
+  document.getElementById('cat-' + cid).classList.remove('d-none');
+  // Deseleziona tipo se non appartiene alla nuova categoria
+  const curType = document.getElementById('goalTypeInput').value;
+  const types = document.querySelectorAll('#cat-' + cid + ' .goal-type-btn');
+  const found = Array.from(types).some(b => b.dataset.type === curType);
+  if (!found) {
+    document.getElementById('goalTypeInput').value = '';
+    document.querySelectorAll('.goal-type-btn').forEach(b => b.classList.remove('active'));
+  }
+}
+function selectType(type) {
+  document.querySelectorAll('.goal-type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('[data-type="' + type + '"]').classList.add('active');
+  document.getElementById('goalTypeInput').value = type;
+}
+document.querySelectorAll('[data-bs-toggle="tooltip"]')
+  .forEach(el => new bootstrap.Tooltip(el));
+</script>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ recipe.name }} – Ricette{% endblock %}
+{% block page_title %}📖 {{ recipe.name }}{% endblock %}
+
+{% block top_actions %}
+<a href="/nutrition/recipes" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Ricette
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.n-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.inp { background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff; }
+.inp:focus { background:#0f172a;border-color:#8b5cf6;color:#fff;box-shadow:0 0 0 2px rgba(139,92,246,.25); }
+.item-row { background:#0f172a;border-radius:8px;padding:.5rem .8rem;margin-bottom:4px;border:1px solid rgba(255,255,255,.05);font-size:.82rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  {# ── Ingredienti ────────────────────────────────────────────────────────────── #}
+  <div class="col-lg-7">
+
+    {# Modifica metadati #}
+    <div class="n-card mb-3">
+      <form method="post" action="/nutrition/recipes/save" class="row g-2 align-items-end">
+        <input type="hidden" name="recipe_id" value="{{ recipe.id }}">
+        <div class="col-md-5">
+          <label class="form-label text-secondary small">Nome</label>
+          <input type="text" name="name" class="form-control form-control-sm inp" value="{{ recipe.name }}" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label text-secondary small">Porzioni</label>
+          <input type="number" name="servings" class="form-control form-control-sm inp"
+                 value="{{ recipe.servings | round(1) }}" step="0.5" min="0.5" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">Descrizione</label>
+          <input type="text" name="description" class="form-control form-control-sm inp"
+                 value="{{ recipe.description or '' }}">
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100">Salva</button>
+        </div>
+      </form>
+    </div>
+
+    {# Aggiungi ingrediente #}
+    <div class="n-card mb-3">
+      <div class="text-white fw-semibold mb-2" style="font-size:.9rem">Aggiungi ingrediente</div>
+      {% if foods %}
+      <form method="post" action="/nutrition/recipes/{{ recipe.id }}/items/add" class="d-flex gap-2 flex-wrap">
+        <select name="food_id" class="form-select form-select-sm inp" style="flex:2 1 180px">
+          {% for f in foods %}
+          <option value="{{ f.id }}">{{ f.name }}{% if f.brand %} ({{ f.brand }}){% endif %} – {{ f.kcal_100 | int }} kcal/100g</option>
+          {% endfor %}
+        </select>
+        <input type="number" name="quantity_g" class="form-control form-control-sm inp"
+               placeholder="g" step="1" min="1" required style="max-width:100px;flex:1 1 70px">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i></button>
+      </form>
+      {% else %}
+      <div class="text-secondary" style="font-size:.8rem">
+        Il catalogo alimenti è vuoto. <a href="/nutrition/foods" class="text-info">Crea prima gli alimenti</a>.
+      </div>
+      {% endif %}
+    </div>
+
+    {# Lista ingredienti #}
+    <div class="n-card">
+      <div class="text-white fw-semibold mb-2" style="font-size:.9rem">
+        Ingredienti ({{ recipe.items | length }})
+      </div>
+      {% if recipe.items %}
+        {% for it in recipe.items %}
+        {% set m = it.food.macros_for(it.quantity_g) %}
+        <div class="item-row d-flex align-items-center gap-2 flex-wrap">
+          <div class="flex-grow-1">
+            <span class="text-white">{{ it.food.name }}</span>
+            <span class="text-secondary ms-1">{{ it.quantity_g | int }}g</span>
+          </div>
+          <div class="d-flex gap-2 text-secondary" style="font-size:.72rem;white-space:nowrap">
+            <span class="text-white">{{ m.kcal | int }} kcal</span>
+            <span style="color:#ef4444">P {{ m.protein_g }}</span>
+            <span style="color:#f59e0b">C {{ m.carbs_g }}</span>
+            <span style="color:#8b5cf6">G {{ m.fat_g }}</span>
+          </div>
+          <form method="post" action="/nutrition/recipes/{{ recipe.id }}/items/{{ it.id }}/delete" class="mb-0">
+            <button type="submit" class="btn btn-sm btn-link text-danger p-0 ms-1">
+              <i class="bi bi-x-lg" style="font-size:.75rem"></i>
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="text-secondary text-center py-3" style="font-size:.8rem">
+        Nessun ingrediente. Aggiungili dal catalogo qui sopra.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── Valori nutrizionali ────────────────────────────────────────────────────── #}
+  <div class="col-lg-5">
+    <div class="n-card mb-3">
+      <div class="text-white fw-semibold mb-3" style="font-size:.9rem">
+        <i class="bi bi-clipboard-data text-info me-1"></i>Valori per porzione
+        <span class="text-secondary" style="font-size:.7rem">(ricetta ÷ {{ recipe.servings | round(1) }})</span>
+      </div>
+      <table class="table table-dark table-sm mb-0" style="background:transparent;font-size:.82rem">
+        <tbody>
+          <tr><td class="text-secondary">Energia</td><td class="text-end text-white fw-bold">{{ per_serving.kcal | int }} kcal</td></tr>
+          <tr><td class="text-secondary">Proteine</td><td class="text-end" style="color:#ef4444">{{ per_serving.protein_g }} g</td></tr>
+          <tr><td class="text-secondary">Carboidrati</td><td class="text-end" style="color:#f59e0b">{{ per_serving.carbs_g }} g</td></tr>
+          <tr><td class="text-secondary ps-3">di cui zuccheri</td><td class="text-end text-secondary">{{ per_serving.sugars_g }} g</td></tr>
+          <tr><td class="text-secondary">Grassi</td><td class="text-end" style="color:#8b5cf6">{{ per_serving.fat_g }} g</td></tr>
+          <tr><td class="text-secondary ps-3">di cui saturi</td><td class="text-end text-secondary">{{ per_serving.sat_fat_g }} g</td></tr>
+          <tr><td class="text-secondary">Fibre</td><td class="text-end text-secondary">{{ per_serving.fiber_g }} g</td></tr>
+          <tr><td class="text-secondary">Sale</td><td class="text-end text-secondary">{{ per_serving.salt_g }} g</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="n-card">
+      <div class="text-white fw-semibold mb-3" style="font-size:.9rem">Totale ricetta</div>
+      <div class="d-flex gap-3 flex-wrap" style="font-size:.8rem">
+        <span class="text-white fw-semibold">{{ totals.kcal | int }} kcal</span>
+        <span style="color:#ef4444">P {{ totals.protein_g }}g</span>
+        <span style="color:#f59e0b">C {{ totals.carbs_g }}g</span>
+        <span style="color:#8b5cf6">G {{ totals.fat_g }}g</span>
+        <span class="text-secondary">Fibre {{ totals.fiber_g }}g</span>
+        <span class="text-secondary">Sale {{ totals.salt_g }}g</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

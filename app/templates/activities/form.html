@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}Nuova attività – IronMan Training Manager{% endblock %}
+{% block page_title %}Inserimento manuale attività{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card"
+         style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+      <div class="card-body">
+
+        <form method="post" action="/activities/new" id="activity-form">
+
+          {# ── Riga 1: Tipo + Data ─────────────────────────────────────── #}
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <label class="form-label text-secondary">Tipo attività *</label>
+              <select name="activity_type" class="form-select" required
+                      style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"
+                      id="sel-type">
+                {% for atype in activity_types %}
+                <option value="{{ atype }}">{{ atype|upper }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label text-secondary">Data *</label>
+              <input type="date" name="date" class="form-control" required
+                     value="{{ today }}"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label text-secondary">Ora inizio</label>
+              <input type="time" name="start_time" class="form-control"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+          </div>
+
+          {# ── Titolo ──────────────────────────────────────────────────── #}
+          <div class="mb-3">
+            <label class="form-label text-secondary">Titolo</label>
+            <input type="text" name="title" class="form-control" maxlength="200"
+                   placeholder="es. Uscita in bici Garda"
+                   style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+          </div>
+
+          {# ── Riga 2: Durata + Distanza ───────────────────────────────── #}
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label text-secondary">Durata * <small>(HH:MM:SS)</small></label>
+              <input type="text" name="duration" class="form-control" required
+                     placeholder="01:30:00" pattern="\d{1,2}:\d{2}:\d{2}"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-secondary">Distanza (km)</label>
+              <input type="number" name="distance_km" class="form-control" step="0.01" min="0"
+                     placeholder="es. 21.1"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+          </div>
+
+          {# ── Riga 3: FC avg + FC max ──────────────────────────────────── #}
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label text-secondary">FC media (bpm)</label>
+              <input type="number" name="avg_heart_rate" class="form-control" min="30" max="250"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label text-secondary">FC massima (bpm)</label>
+              <input type="number" name="max_heart_rate" class="form-control" min="30" max="250"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+          </div>
+
+          {# ── Sezione corsa ────────────────────────────────────────────── #}
+          <div id="run-fields">
+            <div class="mb-3">
+              <label class="form-label text-secondary">Passo medio (M:SS /km)</label>
+              <input type="text" name="avg_pace" class="form-control"
+                     placeholder="es. 5:30" pattern="\d{1,2}:\d{2}"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+          </div>
+
+          {# ── Sezione bici ─────────────────────────────────────────────── #}
+          <div id="bike-fields" style="display:none">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label text-secondary">Potenza media (W)</label>
+                <input type="number" name="avg_power_watts" class="form-control" min="0"
+                       style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-secondary">Normalized Power (W)</label>
+                <input type="number" name="normalized_power_watts" class="form-control" min="0"
+                       style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+              </div>
+            </div>
+          </div>
+
+          {# ── Dislivello + Calorie ─────────────────────────────────────── #}
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label text-secondary">Dislivello + (m)</label>
+              <input type="number" name="elevation_gain_meters" class="form-control" min="0"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label text-secondary">Dislivello − (m)</label>
+              <input type="number" name="elevation_loss_meters" class="form-control" min="0"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label text-secondary">Calorie</label>
+              <input type="number" name="calories" class="form-control" min="0"
+                     style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            </div>
+          </div>
+
+          {# ── Note ────────────────────────────────────────────────────── #}
+          <div class="mb-4">
+            <label class="form-label text-secondary">Note</label>
+            <textarea name="notes" rows="3" class="form-control" maxlength="2000"
+                      placeholder="Come ti sei sentito? Condizioni meteo, sensazioni..."
+                      style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff;resize:vertical">
+            </textarea>
+          </div>
+
+          {# ── TSS preview ─────────────────────────────────────────────── #}
+          <div class="alert mb-4"
+               style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);font-size:.82rem">
+            <i class="bi bi-cpu me-1 text-info"></i>
+            Il <strong>TSS</strong> verrà calcolato automaticamente al salvataggio
+            in base ai parametri fisiologici del tuo
+            <a href="/users/profile" class="text-info">profilo</a>
+            (LTHR, FTP o passo soglia).
+          </div>
+
+          {# ── Collega a sessione pianificata ──────────────────────────── #}
+          {% if plan_workouts %}
+          <div class="mb-4">
+            <label class="form-label text-secondary d-flex align-items-center gap-2 mb-2">
+              <i class="bi bi-calendar-check text-primary"></i>
+              Collega a sessione del piano
+              <span style="font-size:.7rem;color:#4b5563">(opzionale – la segna come completata)</span>
+            </label>
+            <input type="hidden" name="planned_workout_id" id="pwId" value="">
+
+            {# Badge sessione selezionata #}
+            <div id="pwSelected" class="d-none mb-2 d-flex align-items-center gap-2 p-2 rounded"
+                 style="background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);font-size:.82rem">
+              <i class="bi bi-check-circle-fill text-primary"></i>
+              <span id="pwSelectedName" class="text-white flex-grow-1"></span>
+              <button type="button" class="btn btn-sm btn-link text-secondary p-0"
+                      onclick="clearPw()" title="Rimuovi collegamento">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+
+            <div id="pwList"
+                 style="max-height:220px;overflow-y:auto;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:#0f172a">
+              {% for pw in plan_workouts %}
+              {% set sport_colors = {"SWIM":"#06b6d4","BIKE":"#3b82f6","RUN":"#10b981","STRENGTH":"#f59e0b","BRICK":"#8b5cf6"} %}
+              {% set sport_icons  = {"SWIM":"bi-water","BIKE":"bi-bicycle","RUN":"bi-person-walking","STRENGTH":"bi-lightning-charge","BRICK":"bi-trophy"} %}
+              {% set sport_color = sport_colors.get(pw.sport, "#6b7280") %}
+              {% set sport_icon  = sport_icons.get(pw.sport,  "bi-circle") %}
+              {% set delta = pw.delta %}
+              {% if delta == 0 %}{% set day_label = "Oggi" %}
+              {% elif delta == -1 %}{% set day_label = "Ieri" %}
+              {% elif delta == -2 %}{% set day_label = "L'altroieri" %}
+              {% elif delta < 0 %}{% set day_label = delta|abs ~ " giorni fa" %}
+              {% elif delta == 1 %}{% set day_label = "Domani" %}
+              {% else %}{% set day_label = "Tra " ~ delta ~ " gg" %}
+              {% endif %}
+              <div class="pw-item d-flex align-items-center gap-2 px-3 py-2"
+                   style="cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);
+                          transition:background .12s;{% if pw.completed %}opacity:.55;{% endif %}"
+                   data-id="{{ pw.id }}"
+                   data-name="[{{ pw.sport }}] {{ pw.title }} – {{ pw.date.strftime('%d/%m') }}"
+                   data-sport="{{ pw.sport|lower }}"
+                   data-title="{{ pw.title }}"
+                   data-duration="{{ pw.target_duration_min or '' }}"
+                   onclick="selectPw(this)">
+                {# Sport badge #}
+                <span class="flex-shrink-0 d-flex align-items-center justify-content-center rounded"
+                      style="width:28px;height:28px;background:{{ sport_color }}22;color:{{ sport_color }}">
+                  <i class="bi {{ sport_icon }}" style="font-size:.85rem"></i>
+                </span>
+                {# Info #}
+                <div class="flex-grow-1 min-w-0">
+                  <div class="text-white" style="font-size:.82rem;font-weight:500;
+                       white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                    {{ pw.title }}
+                  </div>
+                  <div style="font-size:.68rem;color:#6b7280">
+                    Sett.{{ pw.week_number }}
+                    · {{ pw.date.strftime('%a %d/%m') }}
+                    {% if pw.target_duration_min %} · {{ pw.target_duration_min }} min{% endif %}
+                    {% if pw.target_tss %} · TSS {{ pw.target_tss|int }}{% endif %}
+                  </div>
+                </div>
+                {# Etichetta destra #}
+                <div class="flex-shrink-0 text-end" style="min-width:64px">
+                  {% if pw.completed %}
+                  <span class="badge" style="background:rgba(16,185,129,.2);color:#10b981;font-size:.62rem">
+                    <i class="bi bi-check2"></i> Fatta
+                  </span>
+                  {% else %}
+                  <span style="font-size:.68rem;color:{% if delta == 0 %}#3b82f6{% elif delta < 0 %}#9ca3af{% else %}#6b7280{% endif %}">
+                    {{ day_label }}
+                  </span>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+              <i class="bi bi-floppy me-1"></i>Salva attività
+            </button>
+            <a href="/activities" class="btn btn-outline-secondary">Annulla</a>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const today = new Date().toISOString().split('T')[0];
+  document.querySelector('[name="date"]').value = today;
+
+  const selType = document.getElementById('sel-type');
+  const runFields = document.getElementById('run-fields');
+  const bikeFields = document.getElementById('bike-fields');
+
+  function toggleFields() {
+    const t = selType.value;
+    runFields.style.display  = (t === 'run' || t === 'brick') ? 'block' : 'none';
+    bikeFields.style.display = (t === 'bike' || t === 'brick') ? 'block' : 'none';
+  }
+  selType.addEventListener('change', toggleFields);
+  toggleFields();
+
+  // ── Picker sessione pianificata ──────────────────────────────────────────
+  let activePwItem = null;
+
+  function selectPw(el) {
+    if (activePwItem === el) { clearPw(); return; }
+
+    if (activePwItem) activePwItem.style.background = '';
+    activePwItem = el;
+    el.style.background = 'rgba(59,130,246,.15)';
+
+    document.getElementById('pwId').value = el.dataset.id;
+    document.getElementById('pwSelectedName').textContent = el.dataset.name;
+    document.getElementById('pwSelected').classList.remove('d-none');
+    document.getElementById('pwSelected').classList.add('d-flex');
+    document.getElementById('pwList').style.display = 'none';
+
+    // ── Pre-popola campi form ──────────────────────────────────────────────
+    const sport    = el.dataset.sport;   // es. "run", "strength"
+    const title    = el.dataset.title;
+    const durMin   = parseInt(el.dataset.duration) || 0;
+
+    // Tipo attività
+    const selType = document.getElementById('sel-type');
+    if (selType && sport) {
+      // BRICK non esiste sempre come opzione: fallback su 'other'
+      selType.value = [...selType.options].some(o => o.value === sport) ? sport : 'other';
+      toggleFields();
+    }
+
+    // Titolo
+    const titleEl = document.querySelector('[name="title"]');
+    if (titleEl && title) titleEl.value = title;
+
+    // Durata (minuti → HH:MM:SS)
+    if (durMin > 0) {
+      const h = String(Math.floor(durMin / 60)).padStart(2, '0');
+      const m = String(durMin % 60).padStart(2, '0');
+      const durEl = document.querySelector('[name="duration"]');
+      if (durEl) durEl.value = `${h}:${m}:00`;
+    }
+  }
+
+  function clearPw() {
+    if (activePwItem) activePwItem.style.background = '';
+    activePwItem = null;
+    document.getElementById('pwId').value = '';
+    document.getElementById('pwSelected').classList.add('d-none');
+    document.getElementById('pwSelected').classList.remove('d-flex');
+    document.getElementById('pwList').style.display = '';
+  }
+
+  // Hover sulle card
+  document.querySelectorAll('.pw-item').forEach(function(el) {
+    el.addEventListener('mouseenter', function() {
+      if (el !== activePwItem) el.style.background = 'rgba(255,255,255,.04)';
+    });
+    el.addEventListener('mouseleave', function() {
+      if (el !== activePwItem) el.style.background = '';
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Modifica' if session else 'Nuova' }} Sessione – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if session else 'Nuova' }} Sessione{% endblock %}
+
+{% block top_actions %}
+<a href="/programs/{{ plan.id }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>{{ plan.name[:30] }}{% if plan.name|length > 30 %}…{% endif %}
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card bg-dark border-0" style="background:#1e293b!important;border-radius:12px">
+      <div class="card-body p-4">
+
+        <form method="post"
+              action="{% if session %}/programs/{{ plan.id }}/session/{{ session.id }}{% else %}/programs/{{ plan.id }}/session/new{% endif %}">
+
+          <div class="row g-3">
+
+            <!-- Week & Day -->
+            <div class="col-6">
+              <label class="form-label text-secondary small">Settimana</label>
+              <select name="week_number" class="form-select form-select-sm bg-dark text-white border-secondary">
+                {% for w in range(1, plan.total_weeks + 1) %}
+                <option value="{{ w }}" {{ 'selected' if (session and session.week_number == w) or (not session and default_week == w) }}>
+                  Settimana {{ w }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-6">
+              <label class="form-label text-secondary small">Giorno</label>
+              <select name="day_number" class="form-select form-select-sm bg-dark text-white border-secondary">
+                {% for d, dn in [(1,'Lunedì'),(2,'Martedì'),(3,'Mercoledì'),(4,'Giovedì'),(5,'Venerdì'),(6,'Sabato'),(7,'Domenica')] %}
+                <option value="{{ d }}" {{ 'selected' if (session and session.day_number == d) or (not session and default_day == d) }}>
+                  {{ dn }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Sport -->
+            <div class="col-6">
+              <label class="form-label text-secondary small">Sport</label>
+              <select name="sport" class="form-select form-select-sm bg-dark text-white border-secondary">
+                {% for sp in sports %}
+                <option value="{{ sp }}" {{ 'selected' if session and session.sport == sp }}>{{ sp }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Zone -->
+            <div class="col-6">
+              <label class="form-label text-secondary small">Zona</label>
+              <select name="zone" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">—</option>
+                {% for z in ['Z1','Z2','Z3','Z4','Z5'] %}
+                <option value="{{ z }}" {{ 'selected' if session and session.zone == z }}>{{ z }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Title -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">Titolo</label>
+              <input type="text" name="title" required
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     placeholder="es. Corsa facile Z2 – 30 min"
+                     value="{{ session.title if session else '' }}">
+            </div>
+
+            <!-- Duration / TSS / Distance -->
+            <div class="col-4">
+              <label class="form-label text-secondary small">Durata (min)</label>
+              <input type="number" name="target_duration_min" min="0" max="600"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     value="{{ session.target_duration_min if session and session.target_duration_min else '' }}">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">TSS target</label>
+              <input type="number" name="target_tss" min="0" max="500" step="0.5"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     value="{{ session.target_tss if session and session.target_tss else '' }}">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary small">Distanza (km)</label>
+              <input type="number" name="target_distance_km" min="0" step="0.1"
+                     class="form-control form-control-sm bg-dark text-white border-secondary"
+                     value="{{ session.target_distance_km if session and session.target_distance_km else '' }}">
+            </div>
+
+            <!-- Detail -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">
+                Dettaglio / Istruzioni <span class="text-secondary" style="font-size:.7rem">(supporta Markdown)</span>
+              </label>
+              <textarea name="detail" rows="6"
+                        class="form-control form-control-sm bg-dark text-white border-secondary font-monospace"
+                        placeholder="Istruzioni dettagliate, esercizi, note…"
+                        style="font-size:.82rem">{{ session.detail if session and session.detail else '' }}</textarea>
+            </div>
+
+            <!-- Esercizi collegati -->
+            <div class="col-12">
+              <label class="form-label text-secondary small">
+                <i class="bi bi-lightning me-1"></i>Esercizi collegati
+                <span style="font-size:.68rem;color:#475569">(opzionale – visibili nel modal del calendario)</span>
+              </label>
+
+              <input type="hidden" name="exercise_ids_csv" id="exerciseIdsCsv"
+                     value="{{ linked_exercise_ids | join(',') if linked_exercise_ids else '' }}">
+
+              {% if exercises %}
+              <input type="text" id="exerciseSearch"
+                     class="form-control form-control-sm bg-dark text-white border-secondary mb-2"
+                     placeholder="Cerca per nome…" autocomplete="off">
+
+              <div id="exerciseList"
+                   style="max-height:230px;overflow-y:auto;background:#0f172a;border-radius:8px;border:1px solid #1e293b;padding:6px">
+                {% for ex in exercises %}
+                <div class="ex-item d-flex align-items-start gap-2 p-2 rounded mb-1"
+                     style="cursor:pointer;background:#1e293b;transition:background .1s"
+                     data-id="{{ ex.id }}"
+                     data-name="{{ ex.name.lower() }} {{ ex.category.lower() }}">
+                  <input type="checkbox" class="form-check-input ex-cb flex-shrink-0 mt-1"
+                         value="{{ ex.id }}"
+                         {{ 'checked' if ex.id in linked_exercise_ids else '' }}>
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="small text-white" style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ex.name }}</div>
+                    <div style="font-size:.68rem;color:#6b7280;margin-top:1px">
+                      <span class="badge me-1 px-1" style="font-size:.58rem;background:{% if ex.category=='strength' %}#b45309{% elif ex.category=='core' %}#0891b2{% elif ex.category=='mobility' %}#059669{% elif ex.category=='cardio' %}#dc2626{% else %}#374151{% endif %}">{{ ex.category }}</span>
+                      {% if ex.sets %}{{ ex.sets }}×{% endif %}{{ ex.reps_or_duration or '' }}
+                      {% if ex.muscles %}<span class="ms-1">· {{ ex.muscles[:35] }}{% if ex.muscles|length > 35 %}…{% endif %}</span>{% endif %}
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+
+              <div id="exSelCount" class="text-secondary mt-1" style="font-size:.71rem"></div>
+              {% else %}
+              <div class="text-secondary small" style="background:#0f172a;border-radius:8px;border:1px solid #1e293b;padding:12px;text-align:center">
+                Nessun esercizio disponibile.
+                <a href="/exercises/new" class="text-primary">Aggiungi un esercizio</a> prima di collegarlo.
+              </div>
+              {% endif %}
+            </div>
+
+          </div>
+
+          <!-- Actions -->
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-check2 me-1"></i>{{ 'Salva modifiche' if session else 'Crea sessione' }}
+            </button>
+            <a href="/programs/{{ plan.id }}" class="btn btn-outline-secondary">Annulla</a>
+            {% if session %}
+            <form method="post" action="/programs/{{ plan.id }}/session/{{ session.id }}/delete" class="ms-auto">
+              <button type="submit" class="btn btn-outline-danger btn-sm"
+                      onclick="return confirm('Eliminare questa sessione?')">
+                <i class="bi bi-trash3 me-1"></i>Elimina
+              </button>
+            </form>
+            {% endif %}
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if exercises %}
+<script>
+(function () {
+  const hiddenInput = document.getElementById('exerciseIdsCsv');
+  const countEl     = document.getElementById('exSelCount');
+  const searchInput = document.getElementById('exerciseSearch');
+  const items       = document.querySelectorAll('.ex-item');
+  const cbs         = document.querySelectorAll('.ex-cb');
+
+  function updateHidden() {
+    const ids = [...cbs].filter(c => c.checked).map(c => c.value);
+    hiddenInput.value = ids.join(',');
+    countEl.textContent = ids.length > 0 ? ids.length + ' esercizio/i selezionato/i' : '';
+  }
+
+  items.forEach(item => {
+    item.addEventListener('click', function (e) {
+      if (e.target.tagName === 'INPUT') return;
+      const cb = item.querySelector('.ex-cb');
+      cb.checked = !cb.checked;
+      updateHidden();
+    });
+    item.addEventListener('mouseenter', function () { item.style.background = '#263448'; });
+    item.addEventListener('mouseleave', function () { item.style.background = '#1e293b'; });
+  });
+  cbs.forEach(function (cb) { cb.addEventListener('change', updateHidden); });
+
+  searchInput.addEventListener('input', function () {
+    const q = this.value.toLowerCase().trim();
+    items.forEach(function (item) {
+      item.style.display = (!q || item.dataset.name.includes(q)) ? '' : 'none';
+    });
+  });
+
+  updateHidden();
+})();
+</script>
+{% endif %}
+{% endblock %}

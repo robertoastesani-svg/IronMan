@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="it" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{% block title %}IronMan Training Manager{% endblock %}</title>
+
+  <!-- Bootstrap 5.3 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+  <!-- DataTables Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css"/>
+
+  <style>
+    :root {
+      --sidebar-width: 240px;
+      --ctl-color: #3b82f6;
+      --atl-color: #ef4444;
+      --tsb-pos-color: #10b981;
+      --tsb-neg-color: #f59e0b;
+    }
+
+    body { overflow-x: hidden; }
+
+    /* ── Sidebar ────────────────────────────────────────────────────────── */
+    #sidebar {
+      width: var(--sidebar-width);
+      height: 100vh;
+      background: #111827;
+      position: fixed;
+      top: 0; left: 0;
+      z-index: 1000;
+      transition: transform 0.25s ease;
+      overflow: hidden;
+    }
+    #sidebar .brand {
+      padding: 1.25rem 1rem;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    #sidebar .nav-link {
+      color: #9ca3af;
+      border-radius: 8px;
+      margin: 2px 8px;
+      padding: .55rem .9rem;
+      transition: background .15s, color .15s;
+    }
+    #sidebar .nav-link:hover,
+    #sidebar .nav-link.active {
+      background: rgba(59,130,246,.15);
+      color: #fff;
+    }
+    #sidebar .nav-link i { width: 20px; }
+    #sidebar .nav-section {
+      font-size: .68rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: #4b5563;
+      padding: 1rem 1rem .3rem;
+    }
+
+    /* ── Main content ───────────────────────────────────────────────────── */
+    #main-content {
+      margin-left: var(--sidebar-width);
+      min-height: 100vh;
+      background: #0f172a;
+    }
+    .top-navbar {
+      background: rgba(17,24,39,.85);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+
+    /* ── KPI Cards ──────────────────────────────────────────────────────── */
+    .kpi-card { border: 1px solid rgba(255,255,255,.07); border-radius: 12px; }
+    .kpi-card .kpi-label { font-size: .75rem; letter-spacing: .06em; color: #9ca3af; }
+    .kpi-card .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .kpi-ctl  .kpi-value { color: var(--ctl-color); }
+    .kpi-atl  .kpi-value { color: var(--atl-color); }
+    .kpi-tsb  .kpi-value { color: var(--tsb-pos-color); }
+    .kpi-tsb.negative .kpi-value { color: var(--tsb-neg-color); }
+    .kpi-tss  .kpi-value { color: #a78bfa; }
+
+    /* ── Activity type badges ───────────────────────────────────────────── */
+    .badge-run    { background:#10b981; color:#fff; }
+    .badge-bike   { background:#3b82f6; color:#fff; }
+    .badge-swim   { background:#06b6d4; color:#fff; }
+    .badge-brick  { background:#8b5cf6; color:#fff; }
+    .badge-strength { background:#f59e0b; color:#fff; }
+    .badge-other  { background:#6b7280; color:#fff; }
+
+    /* ── Responsive: mobile ────────────────────────────────────────────── */
+    #sidebar-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.55);
+      z-index: 1002;
+    }
+    @media (max-width: 768px) {
+      #sidebar { z-index: 1003; }
+    }
+    #mobile-nav { display: none; }
+
+    @media (max-width: 768px) {
+      #sidebar { transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,.5); }
+      #sidebar.show { transform: translateX(0); }
+      #sidebar.show + #sidebar-backdrop { display: block; }
+      #main-content { margin-left: 0; }
+
+      /* Contenuto: padding ridotto + spazio per la bottom nav */
+      #main-content main.p-4 { padding: .85rem !important; padding-bottom: 76px !important; }
+
+      /* Top navbar: titolo + azioni su più righe se serve */
+      .top-navbar { flex-wrap: wrap; row-gap: .4rem; }
+      .top-navbar .ms-auto { flex-wrap: wrap; justify-content: flex-end; row-gap: .3rem; }
+
+      /* KPI più compatti */
+      .kpi-card .kpi-value { font-size: 1.5rem; }
+
+      /* Tabelle: scroll orizzontale invece di overflow */
+      .table-responsive, .card .table { -webkit-overflow-scrolling: touch; }
+
+      /* Modal a tutta larghezza quasi */
+      .modal-dialog { margin: .5rem; }
+
+      /* ── Bottom navigation stile app ─────────────────────────────── */
+      #mobile-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        z-index: 1001;
+        background: rgba(17,24,39,.97);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid rgba(255,255,255,.08);
+        padding: .3rem 0 calc(.3rem + env(safe-area-inset-bottom));
+      }
+      #mobile-nav a {
+        flex: 1;
+        text-align: center;
+        color: #6b7280;
+        text-decoration: none;
+        font-size: .6rem;
+        padding: .25rem 0;
+      }
+      #mobile-nav a i { display: block; font-size: 1.25rem; margin-bottom: 1px; }
+      #mobile-nav a.active { color: #3b82f6; }
+    }
+
+    /* Touch: aree tap più generose per i link della sidebar */
+    @media (pointer: coarse) {
+      #sidebar .nav-link { padding: .7rem .9rem; }
+    }
+  </style>
+
+  {% block styles %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+<nav id="sidebar" class="d-flex flex-column">
+  <div class="brand d-flex align-items-center gap-2">
+    <span style="font-size:1.5rem">🔴</span>
+    <div>
+      <div class="fw-bold text-white" style="font-size:.9rem">IronMan</div>
+      <div style="font-size:.7rem;color:#6b7280">Training Manager</div>
+    </div>
+  </div>
+
+  {% if user %}
+  <div class="px-3 py-2 d-flex align-items-center" style="border-bottom:1px solid rgba(255,255,255,.06)">
+    <div class="flex-grow-1" style="min-width:0">
+      <small class="text-secondary">Atleta</small>
+      <div class="text-white fw-semibold text-truncate" style="font-size:.85rem">
+        {{ user.full_name or user.username }}
+      </div>
+      {% if user.goal_event_name %}
+      <div class="text-truncate" style="font-size:.7rem;color:#6b7280">🎯 {{ user.goal_event_name }}</div>
+      {% endif %}
+    </div>
+    <form method="post" action="/auth/logout" class="ms-2 mb-0">
+      <button type="submit" class="btn btn-sm btn-link text-secondary p-1" title="Esci">
+        <i class="bi bi-box-arrow-right"></i>
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="flex-grow-1 py-2" style="overflow-y:auto;min-height:0">
+    <ul class="nav flex-column">
+
+      {# — Home — #}
+      <li class="nav-item">
+        <a class="nav-link {% if request.url.path == '/' %}active{% endif %}" href="/">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+      </li>
+
+      {# — Salute & Benessere — #}
+      <div class="nav-section">Salute &amp; Benessere</div>
+      <li class="nav-item">
+        <a class="nav-link {% if '/diary' in request.url.path %}active{% endif %}" href="/diary/">
+          <i class="bi bi-heart-pulse"></i> Diario &amp; Check-in
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/nutrition' in request.url.path %}active{% endif %}" href="/nutrition/">
+          <i class="bi bi-egg-fried"></i> Nutrizione
+        </a>
+      </li>
+
+      {# — Allenamento — #}
+      <div class="nav-section">Allenamento</div>
+      <li class="nav-item">
+        <a class="nav-link {% if '/activities' in request.url.path %}active{% endif %}" href="/activities">
+          <i class="bi bi-activity"></i> Attività
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="/activities/new">
+          <i class="bi bi-plus-circle"></i> Nuova attività
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" href="/activities/upload">
+          <i class="bi bi-cloud-upload"></i> Import CSV Garmin
+        </a>
+      </li>
+
+      {# — Corpo & Forza — #}
+      <div class="nav-section">Corpo &amp; Forza</div>
+      <li class="nav-item">
+        <a class="nav-link {% if '/pt/esercizi' in request.url.path or ('/exercises' in request.url.path) %}active{% endif %}"
+           href="/pt/esercizi/">
+          <i class="bi bi-lightning-charge"></i> Libreria Esercizi
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/pt/workout' in request.url.path %}active{% endif %}" href="/pt/workout/">
+          <i class="bi bi-clipboard-check"></i> Workout
+        </a>
+      </li>
+
+      {# — AI Coach — #}
+      <div class="nav-section">AI Coach</div>
+      <li class="nav-item">
+        <a class="nav-link {% if request.url.path in ['/ai/','/ai'] %}active{% endif %}" href="/ai/">
+          <i class="bi bi-robot"></i> Chat Coach AI
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/ai/plan' in request.url.path %}active{% endif %}" href="/ai/plan">
+          <i class="bi bi-calendar-week"></i> Il mio Piano
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/programs' in request.url.path %}active{% endif %}" href="/programs/">
+          <i class="bi bi-collection"></i> Tutti i piani
+        </a>
+      </li>
+
+      {# — Statistiche — #}
+      <div class="nav-section">Statistiche</div>
+      <li class="nav-item">
+        <a class="nav-link {% if request.url.path == '/stats/' %}active{% endif %}" href="/stats/">
+          <i class="bi bi-bar-chart-line"></i> Totali &amp; Record
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/stats/zones' in request.url.path %}active{% endif %}" href="/stats/zones">
+          <i class="bi bi-pie-chart"></i> Zone cardiache
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if '/stats/weekly' in request.url.path %}active{% endif %}" href="/stats/weekly">
+          <i class="bi bi-bar-chart-steps"></i> Report settimane
+        </a>
+      </li>
+
+      {# — Impostazioni — #}
+      <div class="nav-section">Impostazioni</div>
+      <li class="nav-item">
+        <a class="nav-link {% if '/users/profile' in request.url.path %}active{% endif %}" href="/users/profile">
+          <i class="bi bi-person-gear"></i> Profilo &amp; Obiettivi
+        </a>
+      </li>
+
+    </ul>
+  </div>
+
+  <div class="p-3" style="border-top:1px solid rgba(255,255,255,.06);font-size:.68rem;color:#374151">
+    Coach Virtuale 360° · AI powered
+  </div>
+</nav>
+
+<!-- Backdrop mobile per la sidebar -->
+<div id="sidebar-backdrop"></div>
+
+<!-- Bottom navigation (solo mobile) -->
+<nav id="mobile-nav">
+  <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">
+    <i class="bi bi-speedometer2"></i>Dashboard
+  </a>
+  <a href="/diary/" class="{% if '/diary' in request.url.path %}active{% endif %}">
+    <i class="bi bi-heart-pulse"></i>Diario
+  </a>
+  <a href="/nutrition/" class="{% if '/nutrition' in request.url.path %}active{% endif %}">
+    <i class="bi bi-egg-fried"></i>Nutrizione
+  </a>
+  <a href="/activities" class="{% if '/activities' in request.url.path %}active{% endif %}">
+    <i class="bi bi-activity"></i>Attività
+  </a>
+  <a href="/ai/" class="{% if request.url.path.startswith('/ai') %}active{% endif %}">
+    <i class="bi bi-robot"></i>Coach AI
+  </a>
+</nav>
+
+<!-- ── Main content ─────────────────────────────────────────────────────── -->
+<div id="main-content">
+
+  <!-- Top navbar -->
+  <nav class="navbar top-navbar sticky-top px-3 py-2 d-flex align-items-center gap-3">
+    <button class="btn btn-sm btn-dark d-md-none" id="sidebar-toggle">
+      <i class="bi bi-list"></i>
+    </button>
+    <span class="text-white fw-semibold">{% block page_title %}{% endblock %}</span>
+    <div class="ms-auto d-flex gap-2">
+      {% block top_actions %}{% endblock %}
+    </div>
+  </nav>
+
+  <!-- Flash messages -->
+  {% if error %}
+  <div class="alert alert-danger alert-dismissible fade show mx-3 mt-3" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endif %}
+  {% if success %}
+  <div class="alert alert-success alert-dismissible fade show mx-3 mt-3" role="alert">
+    <i class="bi bi-check-circle-fill me-2"></i>{{ success }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endif %}
+
+  <!-- Page content -->
+  <main class="p-4">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<!-- ── Scripts ─────────────────────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<script>
+  // Sidebar mobile: toggle, backdrop, chiusura su navigazione
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
+
+  document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+    sidebar.classList.toggle('show');
+  });
+  backdrop?.addEventListener('click', () => sidebar.classList.remove('show'));
+  sidebar?.querySelectorAll('.nav-link').forEach(link =>
+    link.addEventListener('click', () => sidebar.classList.remove('show'))
+  );
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

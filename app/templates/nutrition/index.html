@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+{% block title %}Nutrizione – IronMan Training Manager{% endblock %}
+{% block page_title %}Nutrizione{% endblock %}
+
+{% block top_actions %}
+<a href="/nutrition/foods" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-basket me-1"></i>Alimenti
+</a>
+<a href="/nutrition/recipes" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-journal-richtext me-1"></i>Ricette
+</a>
+<a href="/nutrition/stats" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-bar-chart-line me-1"></i>Statistiche
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.n-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.macro-bar { height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden; }
+.macro-fill { height:100%;border-radius:4px;transition:width .4s; }
+.meal-row { background:#0f172a;border-radius:8px;padding:.5rem .8rem;margin-bottom:4px;border:1px solid rgba(255,255,255,.05);font-size:.82rem; }
+.inp { background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff; }
+.inp:focus { background:#0f172a;border-color:#8b5cf6;color:#fff;box-shadow:0 0 0 2px rgba(139,92,246,.25); }
+.meal-section-title { font-size:.85rem;font-weight:600;color:#e5e7eb; }
+.micro-chip { font-size:.68rem;color:#9ca3af;background:rgba(255,255,255,.04);border-radius:14px;padding:2px 9px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Selettore data ─────────────────────────────────────────────────────────── #}
+<div class="d-flex align-items-center gap-2 mb-4 flex-wrap">
+  <form method="get" action="/nutrition/" class="d-flex gap-2 align-items-center">
+    <input type="date" name="entry_date" value="{{ selected_date.isoformat() }}"
+           class="form-control form-control-sm inp" style="max-width:170px"
+           onchange="this.form.submit()">
+  </form>
+  {% if selected_date != today %}
+  <a href="/nutrition/" class="btn btn-sm btn-outline-secondary">Oggi</a>
+  {% endif %}
+  <span class="text-secondary" style="font-size:.85rem">{{ selected_date.strftime('%A %d %B %Y') }}</span>
+</div>
+
+{% if error %}
+<div class="alert alert-danger py-2 mb-3" style="font-size:.85rem">
+  <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+
+  {# ── COLONNA SINISTRA: riepilogo giornata ─────────────────────────────────── #}
+  <div class="col-lg-4">
+
+    {# Kcal #}
+    <div class="n-card mb-3 text-center">
+      {% set kcal_t = targets.kcal %}
+      {% set pct = ((totals.kcal / kcal_t * 100) | int) if kcal_t else 0 %}
+      <div class="d-flex align-items-center justify-content-center gap-3">
+        <div>
+          <div style="font-size:2.2rem;font-weight:800;line-height:1;color:{% if kcal_t and totals.kcal > kcal_t * 1.1 %}#ef4444{% elif kcal_t and totals.kcal >= kcal_t * 0.9 %}#10b981{% else %}#3b82f6{% endif %}">
+            {{ totals.kcal }}
+          </div>
+          <div style="font-size:.7rem;color:#6b7280">kcal assunte</div>
+        </div>
+        {% if kcal_t %}
+        <div class="text-start">
+          <div style="font-size:.85rem;color:#9ca3af">/ {{ kcal_t }} kcal</div>
+          <div style="font-size:.72rem;color:#6b7280">{{ pct }}% del target</div>
+          <div style="font-size:.72rem;color:#6b7280">
+            {% if totals.kcal <= kcal_t %}restano {{ kcal_t - totals.kcal }}{% else %}+{{ totals.kcal - kcal_t }} oltre{% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% if kcal_t %}
+      <div class="macro-bar mt-3">
+        <div class="macro-fill" style="width:{{ [pct, 100] | min }}%;background:{% if totals.kcal > kcal_t * 1.1 %}#ef4444{% elif totals.kcal >= kcal_t * 0.9 %}#10b981{% else %}#3b82f6{% endif %}"></div>
+      </div>
+      {% endif %}
+
+      {# Breakdown periodizzato #}
+      {% if targets.source == 'auto' %}
+      <div class="mt-3 pt-2 text-start" style="border-top:1px solid rgba(255,255,255,.06);font-size:.72rem;color:#6b7280">
+        <div class="d-flex justify-content-between">
+          <span>Fabbisogno base (BMR {{ targets.bmr }} × vita quotidiana)</span>
+          <span class="text-white">{{ targets.tdee_base }}</span>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span>
+            + Allenamento
+            {% if targets.training_source == 'attività' %}(da attività registrate){% elif targets.training_source == 'piano' %}(stima dal piano){% endif %}
+          </span>
+          <span class="{% if targets.training_kcal > 0 %}text-warning{% else %}text-white{% endif %}">{{ targets.training_kcal }}</span>
+        </div>
+        <div class="d-flex justify-content-between">
+          <span>Giornata: <strong>{{ targets.load_label }}</strong> → aggiustamento obiettivo</span>
+          <span class="text-white">= {{ kcal_t }}</span>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {# Macros #}
+    <div class="n-card mb-3">
+      <div class="text-white fw-semibold mb-3" style="font-size:.9rem">Macronutrienti</div>
+      {% for key, label, color in [('protein_g','Proteine','#ef4444'),('carbs_g','Carboidrati','#f59e0b'),('fat_g','Grassi','#8b5cf6')] %}
+      {% set val = totals[key] %}
+      {% set tgt = targets[key] %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between" style="font-size:.78rem">
+          <span class="text-secondary">{{ label }}</span>
+          <span class="text-white">{{ val }}g{% if tgt %} <span class="text-secondary">/ {{ tgt }}g</span>{% endif %}</span>
+        </div>
+        <div class="macro-bar mt-1">
+          <div class="macro-fill" style="width:{{ ([(val / tgt * 100) | int, 100] | min) if tgt else 0 }}%;background:{{ color }}"></div>
+        </div>
+      </div>
+      {% endfor %}
+
+      {# Micro secondari #}
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="micro-chip">🌾 Fibre {{ totals.fiber_g if totals.fiber_g is not none else '—' }}g / {{ targets.fiber_g }}g</span>
+        <span class="micro-chip">🍬 Zuccheri {{ totals.sugars_g if totals.sugars_g is not none else '—' }}g</span>
+        <span class="micro-chip">🧈 Saturi {{ totals.sat_fat_g if totals.sat_fat_g is not none else '—' }}g</span>
+        <span class="micro-chip {% if totals.salt_g is not none and totals.salt_g > targets.salt_g_max %}text-danger{% endif %}">🧂 Sale {{ totals.salt_g if totals.salt_g is not none else '—' }}g / max {{ targets.salt_g_max }}g</span>
+      </div>
+    </div>
+
+    {# Target settings #}
+    <div class="n-card">
+      <div class="d-flex justify-content-between align-items-center" style="cursor:pointer"
+           data-bs-toggle="collapse" data-bs-target="#targetSection">
+        <span class="text-white fw-semibold" style="font-size:.9rem">
+          <i class="bi bi-bullseye me-1 text-info"></i>Target giornalieri
+        </span>
+        <i class="bi bi-chevron-down text-secondary"></i>
+      </div>
+
+      <div style="font-size:.75rem;color:#6b7280" class="mt-2">
+        {% if targets.source == 'auto' %}
+          <span class="text-success"><i class="bi bi-lightning-charge me-1"></i>Periodizzati automaticamente</span>:
+          si adattano ogni giorno al carico di allenamento (attività registrate o piano attivo).
+        {% elif targets.source.startswith('override') %}
+          Target impostati manualmente (il calcolo periodizzato è disattivato per i campi compilati).
+        {% else %}
+          <span class="text-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>Per il calcolo automatico mancano:
+            {{ targets.missing | join(', ') }}.
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="collapse mt-3" id="targetSection">
+        <form method="post" action="/nutrition/targets">
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label text-secondary" style="font-size:.7rem">Altezza (cm)</label>
+              <input type="number" name="height_cm" class="form-control form-control-sm inp"
+                     value="{{ user.height_cm or '' }}" min="100" max="230">
+            </div>
+            <div class="col-6">
+              <label class="form-label text-secondary" style="font-size:.7rem">Kcal/giorno</label>
+              <input type="number" name="target_kcal" class="form-control form-control-sm inp"
+                     value="{{ user.target_kcal or '' }}" placeholder="auto">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary" style="font-size:.7rem">Prot. (g)</label>
+              <input type="number" name="target_protein_g" class="form-control form-control-sm inp"
+                     value="{{ user.target_protein_g or '' }}" placeholder="auto">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary" style="font-size:.7rem">Carb. (g)</label>
+              <input type="number" name="target_carbs_g" class="form-control form-control-sm inp"
+                     value="{{ user.target_carbs_g or '' }}" placeholder="auto">
+            </div>
+            <div class="col-4">
+              <label class="form-label text-secondary" style="font-size:.7rem">Grassi (g)</label>
+              <input type="number" name="target_fat_g" class="form-control form-control-sm inp"
+                     value="{{ user.target_fat_g or '' }}" placeholder="auto">
+            </div>
+          </div>
+          <div class="form-text mb-2" style="font-size:.68rem">
+            Lascia vuoto per la periodizzazione automatica su peso, obiettivo e allenamento del giorno.
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary w-100">Salva target</button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  {# ── COLONNA DESTRA: pasti ─────────────────────────────────────────────────── #}
+  <div class="col-lg-8">
+
+    {# Form aggiunta #}
+    <div class="n-card mb-4">
+      <ul class="nav nav-pills mb-3" style="font-size:.8rem">
+        <li class="nav-item">
+          <button class="nav-link active py-1 px-3" data-bs-toggle="pill" data-bs-target="#catalogTab">
+            <i class="bi bi-basket me-1"></i>Catalogo
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link py-1 px-3" data-bs-toggle="pill" data-bs-target="#aiTab">
+            <i class="bi bi-robot me-1"></i>Descrivi (AI)
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link py-1 px-3" data-bs-toggle="pill" data-bs-target="#manualTab">
+            <i class="bi bi-pencil me-1"></i>Manuale
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        {# Tab catalogo #}
+        <div class="tab-pane fade show active" id="catalogTab">
+          {% if foods or recipes %}
+          <div class="row g-2">
+            {% if foods %}
+            <div class="col-md-6">
+              <form method="post" action="/nutrition/add-from-food">
+                <input type="hidden" name="entry_date" value="{{ selected_date.isoformat() }}">
+                <label class="form-label text-secondary" style="font-size:.7rem">Alimento</label>
+                <div class="d-flex gap-2 flex-wrap">
+                  <select name="meal_type" class="form-select form-select-sm inp" style="max-width:130px;flex:1 1 110px">
+                    {% for mt, lbl in meal_types %}<option value="{{ mt }}">{{ lbl }}</option>{% endfor %}
+                  </select>
+                  <select name="food_id" class="form-select form-select-sm inp" style="flex:2 1 160px">
+                    {% for f in foods %}
+                    <option value="{{ f.id }}">{{ f.name }}{% if f.brand %} ({{ f.brand }}){% endif %} – {{ f.kcal_100 | int }} kcal/100g</option>
+                    {% endfor %}
+                  </select>
+                  <input type="number" name="grams" class="form-control form-control-sm inp"
+                         placeholder="g" step="1" min="1" required style="max-width:90px;flex:1 1 70px">
+                  <button type="submit" class="btn btn-sm btn-primary">+</button>
+                </div>
+              </form>
+            </div>
+            {% endif %}
+            {% if recipes %}
+            <div class="col-md-6">
+              <form method="post" action="/nutrition/add-from-recipe">
+                <input type="hidden" name="entry_date" value="{{ selected_date.isoformat() }}">
+                <label class="form-label text-secondary" style="font-size:.7rem">Ricetta</label>
+                <div class="d-flex gap-2 flex-wrap">
+                  <select name="meal_type" class="form-select form-select-sm inp" style="max-width:130px;flex:1 1 110px">
+                    {% for mt, lbl in meal_types %}<option value="{{ mt }}">{{ lbl }}</option>{% endfor %}
+                  </select>
+                  <select name="recipe_id" class="form-select form-select-sm inp" style="flex:2 1 160px">
+                    {% for r in recipes %}
+                    <option value="{{ r.id }}">{{ r.name }} – {{ r.per_serving().kcal | int }} kcal/porz.</option>
+                    {% endfor %}
+                  </select>
+                  <input type="number" name="servings_qty" class="form-control form-control-sm inp"
+                         value="1" step="0.5" min="0.5" required style="max-width:90px;flex:1 1 70px" title="Porzioni">
+                  <button type="submit" class="btn btn-sm btn-primary">+</button>
+                </div>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="text-secondary text-center py-2" style="font-size:.8rem">
+            Il catalogo è vuoto. <a href="/nutrition/foods" class="text-info">Aggiungi alimenti</a>
+            o <a href="/nutrition/recipes" class="text-info">crea ricette</a> per il log rapido.
+          </div>
+          {% endif %}
+        </div>
+
+        {# Tab AI #}
+        <div class="tab-pane fade" id="aiTab">
+          <form method="post" action="/nutrition/ai-add" id="aiForm">
+            <input type="hidden" name="entry_date" value="{{ selected_date.isoformat() }}">
+            <div class="row g-2">
+              <div class="col-md-3">
+                <select name="meal_type" class="form-select form-select-sm inp">
+                  {% for mt, lbl in meal_types %}<option value="{{ mt }}">{{ lbl }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-md-7">
+                <input type="text" name="description" class="form-control form-control-sm inp" required
+                       placeholder="es. 120g pasta al pomodoro, petto di pollo alla griglia, insalata con olio">
+              </div>
+              <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100" id="aiBtn">
+                  <i class="bi bi-magic me-1"></i>Stima
+                </button>
+              </div>
+            </div>
+            <div class="form-text" style="font-size:.68rem">
+              L'AI stima tutti i valori nutrizionali per ogni alimento (voci contrassegnate con ✨).
+            </div>
+          </form>
+        </div>
+
+        {# Tab manuale #}
+        <div class="tab-pane fade" id="manualTab">
+          <form method="post" action="/nutrition/add">
+            <input type="hidden" name="entry_date" value="{{ selected_date.isoformat() }}">
+            <div class="row g-2">
+              <div class="col-md-3">
+                <select name="meal_type" class="form-select form-select-sm inp">
+                  {% for mt, lbl in meal_types %}<option value="{{ mt }}">{{ lbl }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <input type="text" name="description" class="form-control form-control-sm inp" required placeholder="Alimento / piatto">
+              </div>
+              <div class="col-md-3">
+                <input type="number" name="quantity_g" class="form-control form-control-sm inp" placeholder="Quantità (g)" step="1">
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="kcal" class="form-control form-control-sm inp" placeholder="kcal *" step="1" required>
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="protein_g" class="form-control form-control-sm inp" placeholder="Prot. g" step="0.1">
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="carbs_g" class="form-control form-control-sm inp" placeholder="Carb. g" step="0.1">
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="fat_g" class="form-control form-control-sm inp" placeholder="Grassi g" step="0.1">
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="fiber_g" class="form-control form-control-sm inp" placeholder="Fibre g" step="0.1">
+              </div>
+              <div class="col-md-2">
+                <input type="number" name="salt_g" class="form-control form-control-sm inp" placeholder="Sale g" step="0.01">
+              </div>
+              <div class="col-md-4">
+                <input type="number" name="sugars_g" class="form-control form-control-sm inp" placeholder="di cui zuccheri g" step="0.1">
+              </div>
+              <div class="col-md-4">
+                <input type="number" name="sat_fat_g" class="form-control form-control-sm inp" placeholder="di cui saturi g" step="0.1">
+              </div>
+              <div class="col-md-4">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Aggiungi</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    {# Pasti della giornata #}
+    {% set day_has_entries = namespace(v=false) %}
+    {% for mt, lbl in meal_types %}
+      {% set entries = by_meal.get(mt, []) %}
+      {% if entries %}
+      {% set day_has_entries.v = true %}
+      <div class="n-card mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="meal-section-title">{{ lbl }}</span>
+          <span class="text-secondary" style="font-size:.75rem">
+            {{ entries | sum(attribute='kcal') | round | int }} kcal
+          </span>
+        </div>
+        {% for e in entries %}
+        <div class="meal-row d-flex align-items-center gap-2 flex-wrap">
+          <div class="flex-grow-1">
+            <span class="text-white">{{ e.description }}</span>
+            {% if e.ai_estimated %}<span title="Stimato dall'AI">✨</span>{% endif %}
+            {% if e.recipe_id %}<span title="Da ricetta">📖</span>{% elif e.food_id %}<span title="Da catalogo">🏷️</span>{% endif %}
+            {% if e.quantity_g %}<span class="text-secondary ms-1">{{ e.quantity_g | int }}g</span>{% endif %}
+          </div>
+          <div class="d-flex gap-2 text-secondary" style="font-size:.72rem;white-space:nowrap">
+            <span class="text-white">{{ e.kcal | int }} kcal</span>
+            <span style="color:#ef4444">P {{ e.protein_g | round(1) }}</span>
+            <span style="color:#f59e0b">C {{ e.carbs_g | round(1) }}</span>
+            <span style="color:#8b5cf6">G {{ e.fat_g | round(1) }}</span>
+          </div>
+          <form method="post" action="/nutrition/{{ e.id }}/delete" class="mb-0">
+            <button type="submit" class="btn btn-sm btn-link text-danger p-0 ms-1" title="Elimina">
+              <i class="bi bi-x-lg" style="font-size:.75rem"></i>
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}
+
+    {% if not day_has_entries.v %}
+    <div class="n-card text-center py-4">
+      <div style="font-size:2rem">🍽️</div>
+      <div class="text-secondary mt-2" style="font-size:.85rem">
+        Nessun pasto registrato per questa giornata.<br>
+        Usa il catalogo, descrivi il pasto all'AI o inserisci manualmente.
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('aiForm')?.addEventListener('submit', function() {
+  const btn = document.getElementById('aiBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Stimo…';
+});
+</script>
+{% endblock %}

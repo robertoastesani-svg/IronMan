@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Clienti PT – IronMan{% endblock %}
+{% block page_title %}Clienti PT{% endblock %}
+
+{% block top_actions %}
+<a href="/pt/clienti/new" class="btn btn-sm btn-primary">
+  <i class="bi bi-person-plus"></i> Nuovo cliente
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 text-white">Gestione Clienti</h4>
+    <small class="text-secondary">{{ clienti|length }} cliente{{ 'i' if clienti|length != 1 else '' }} registrat{{ 'i' if clienti|length != 1 else 'o' }}</small>
+  </div>
+</div>
+
+{% if clienti %}
+<div class="row g-3">
+  {% for c in clienti %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card bg-dark border-secondary h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-start gap-3">
+          <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width:48px;height:48px;font-size:1.2rem;font-weight:700">
+            {{ c.nome[0] }}{{ c.cognome[0] }}
+          </div>
+          <div class="flex-grow-1 min-w-0">
+            <div class="text-white fw-semibold">{{ c.nome_completo }}</div>
+            {% if c.email %}<div class="text-secondary small text-truncate">{{ c.email }}</div>{% endif %}
+            <div class="mt-2 d-flex gap-2 flex-wrap">
+              {% if c.livello_competenza %}
+              <span class="badge bg-secondary">{{ c.livello_competenza }}</span>
+              {% endif %}
+              {% if c.obiettivo_principale %}
+              <span class="badge" style="background:#1e3a5f;color:#93c5fd">{{ c.obiettivo_principale }}</span>
+              {% endif %}
+            </div>
+            {% if c.peso_kg or c.altezza_cm %}
+            <div class="mt-2 text-secondary small">
+              {% if c.altezza_cm %}{{ c.altezza_cm|int }} cm{% endif %}
+              {% if c.peso_kg %} · {{ c.peso_kg }} kg{% endif %}
+              {% if c.bmi %} · BMI {{ c.bmi }}{% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="card-footer border-secondary d-flex gap-2">
+        <a href="/pt/clienti/{{ c.id }}" class="btn btn-sm btn-outline-light flex-grow-1">
+          <i class="bi bi-person"></i> Dettaglio
+        </a>
+        <a href="/pt/misurazioni/{{ c.id }}" class="btn btn-sm btn-outline-info">
+          <i class="bi bi-activity"></i>
+        </a>
+        <a href="/pt/workout/?cliente_id={{ c.id }}" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-play-circle"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-5">
+  <i class="bi bi-people" style="font-size:3rem;color:#374151"></i>
+  <p class="text-secondary mt-3">Nessun cliente ancora. Aggiungi il primo!</p>
+  <a href="/pt/clienti/new" class="btn btn-primary mt-2">
+    <i class="bi bi-person-plus"></i> Nuovo cliente
+  </a>
+</div>
+{% endif %}
+{% endblock %}

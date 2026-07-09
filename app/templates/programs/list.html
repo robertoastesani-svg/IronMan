@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Piani Allenamento – IronMan{% endblock %}
+{% block page_title %}Piani Allenamento{% endblock %}
+
+{% block top_actions %}
+<a href="/programs/1" class="btn btn-sm btn-outline-secondary d-none"></a>
+<form method="post" action="/programs/import-703" class="d-inline">
+  <button type="submit" class="btn btn-sm btn-warning">
+    <i class="bi bi-cloud-download me-1"></i>Importa Road to 70.3
+  </button>
+</form>
+{% endblock %}
+
+{% block content %}
+{% if msg %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+  {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+{% if not plans %}
+<div class="text-center py-5">
+  <i class="bi bi-journal-x" style="font-size:3rem;color:#4b5563"></i>
+  <p class="text-secondary mt-3">Nessun piano trovato.</p>
+  <form method="post" action="/programs/import-703">
+    <button type="submit" class="btn btn-warning">
+      <i class="bi bi-cloud-download me-1"></i>Importa Piano Road to 70.3 – Blocco Estivo
+    </button>
+  </form>
+  <p class="text-secondary small mt-2">oppure genera un piano personalizzato con l'AI Coach</p>
+  <a href="/ai/plan" class="btn btn-outline-primary btn-sm">
+    <i class="bi bi-robot me-1"></i>AI Coach → Genera Piano
+  </a>
+</div>
+{% else %}
+
+<div class="row g-3">
+{% for plan in plans %}
+<div class="col-12">
+  <div class="card bg-dark border-0 {{ 'border-start border-primary border-3' if plan.is_active else '' }}"
+       style="border-radius:12px;background:#1e293b!important">
+    <div class="card-body d-flex align-items-center gap-3 flex-wrap">
+
+      <!-- status indicator -->
+      <div class="text-center" style="min-width:48px">
+        {% if plan.is_active %}
+          <i class="bi bi-record-circle-fill text-success" style="font-size:1.4rem" title="Attivo"></i>
+          <div class="small text-success fw-bold" style="font-size:.65rem">ATTIVO</div>
+        {% else %}
+          <i class="bi bi-circle text-secondary" style="font-size:1.4rem"></i>
+          <div class="small text-secondary" style="font-size:.65rem">INATTIVO</div>
+        {% endif %}
+      </div>
+
+      <!-- info -->
+      <div class="flex-grow-1">
+        <div class="fw-bold text-white">{{ plan.name }}</div>
+        <div class="small text-secondary">
+          {% if plan.goal_event_type %}
+            <span class="badge bg-secondary me-1">{{ plan.goal_event_type | replace('_', ' ') | upper }}</span>
+          {% endif %}
+          <i class="bi bi-calendar3 me-1"></i>{{ plan.total_weeks }} settimane
+          {% if plan.goal_event_date %}
+            · Gara: {{ plan.goal_event_date.strftime('%d/%m/%Y') }}
+          {% endif %}
+          · Creato {{ plan.created_at.strftime('%d/%m/%Y') }}
+        </div>
+        {% if plan.description %}
+        <div class="small text-secondary mt-1" style="font-size:.78rem">{{ plan.description[:120] }}{% if plan.description|length > 120 %}…{% endif %}</div>
+        {% endif %}
+      </div>
+
+      <!-- azioni -->
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="/programs/{{ plan.id }}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-calendar3-week"></i> Calendario
+        </a>
+        {% if not plan.is_active %}
+        <form method="post" action="/programs/{{ plan.id }}/activate">
+          <button class="btn btn-sm btn-outline-success" title="Attiva questo piano">
+            <i class="bi bi-check2-circle"></i>
+          </button>
+        </form>
+        {% endif %}
+        <button class="btn btn-sm btn-outline-danger"
+                onclick="confirmDelete({{ plan.id }}, '{{ plan.name | e }}')">
+          <i class="bi bi-trash3"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+<!-- CTA ai coach -->
+<div class="mt-4 p-3 rounded-3 text-center" style="background:#111827;border:1px solid rgba(255,255,255,.07)">
+  <span class="text-secondary small">Vuoi un nuovo piano personalizzato?</span>
+  <a href="/ai/plan" class="btn btn-sm btn-outline-primary ms-2">
+    <i class="bi bi-robot me-1"></i>Genera con AI Coach
+  </a>
+  <span class="text-secondary small ms-2">oppure</span>
+  <form method="post" action="/programs/import-703" class="d-inline ms-2">
+    <button type="submit" class="btn btn-sm btn-outline-warning">
+      <i class="bi bi-cloud-download me-1"></i>Importa Road to 70.3
+    </button>
+  </form>
+</div>
+
+{% endif %}
+
+<!-- Modal conferma eliminazione -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title text-white">Elimina piano</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-secondary small">
+        Stai per eliminare <strong id="deletePlanName" class="text-white"></strong>. Tutte le sessioni verranno rimosse.
+      </div>
+      <div class="modal-footer border-secondary">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Annulla</button>
+        <form id="deleteForm" method="post">
+          <button type="submit" class="btn btn-sm btn-danger">Elimina</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmDelete(planId, planName) {
+  document.getElementById('deletePlanName').textContent = planName;
+  document.getElementById('deleteForm').action = `/programs/${planId}/delete`;
+  new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+</script>
+{% endblock %}

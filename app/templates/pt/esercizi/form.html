@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if esercizio else 'Nuovo' }} Esercizio PT – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if esercizio else 'Nuovo' }} esercizio{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data">
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label text-secondary small">Nome esercizio *</label>
+          <input type="text" name="nome" class="form-control bg-dark text-white border-secondary"
+                 value="{{ esercizio.nome if esercizio else '' }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Tipologia *</label>
+          <select name="tipologia" class="form-select bg-dark text-white border-secondary" required>
+            {% for t in tipologie %}
+            <option {{ 'selected' if esercizio and esercizio.tipologia == t }}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Livello *</label>
+          <select name="livello" class="form-select bg-dark text-white border-secondary" required>
+            {% for l in livelli %}
+            <option {{ 'selected' if esercizio and esercizio.livello == l }}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-secondary small">Muscoli coinvolti</label>
+          <input type="text" name="muscoli_coinvolti" class="form-control bg-dark text-white border-secondary"
+                 value="{{ esercizio.muscoli_coinvolti if esercizio and esercizio.muscoli_coinvolti else '' }}"
+                 placeholder="es. Pettorali, Tricipiti, Deltoidi">
+        </div>
+        <div class="col-12">
+          <label class="form-label text-secondary small">Descrizione</label>
+          <textarea name="descrizione" rows="3"
+                    class="form-control bg-dark text-white border-secondary">{{ esercizio.descrizione if esercizio and esercizio.descrizione else '' }}</textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-secondary small">Note</label>
+          <textarea name="note" rows="2"
+                    class="form-control bg-dark text-white border-secondary">{{ esercizio.note if esercizio and esercizio.note else '' }}</textarea>
+        </div>
+
+        <!-- Video: link YouTube (consigliato) -->
+        <div class="col-12">
+          <label class="form-label text-secondary small">
+            <i class="bi bi-youtube text-danger me-1"></i>Link YouTube del video
+          </label>
+          <input type="url" name="video_url" inputmode="url"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ esercizio.video_url if esercizio and esercizio.video_url else '' }}"
+                 placeholder="https://www.youtube.com/watch?v=…">
+          <small class="text-secondary">Incolla il link del video dimostrativo su YouTube.</small>
+          {% if esercizio and esercizio.youtube_id %}
+          <div class="mt-2 d-flex align-items-center gap-2">
+            <img src="https://img.youtube.com/vi/{{ esercizio.youtube_id }}/mqdefault.jpg"
+                 style="height:64px;border-radius:6px" alt="anteprima">
+            <span class="text-success small"><i class="bi bi-check-circle"></i> Anteprima YouTube</span>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- (Opzionale) file video caricato -->
+        <div class="col-12">
+          <details {% if esercizio and esercizio.video_path %}open{% endif %}>
+            <summary class="text-secondary small" style="cursor:pointer">Oppure carica un file video (opzionale)</summary>
+            <div class="mt-2">
+              {% if esercizio and esercizio.video_path %}
+              <div class="mb-2 d-flex align-items-center gap-3">
+                {% if esercizio.thumbnail_path %}
+                <img src="/pt/esercizi/{{ esercizio.id }}/thumbnail" style="height:60px;border-radius:6px">
+                {% endif %}
+                <div class="text-success small"><i class="bi bi-check-circle"></i> Video caricato: {{ esercizio.video_filename }}</div>
+              </div>
+              {% endif %}
+              <input type="file" name="video" accept="video/*"
+                     class="form-control bg-dark text-white border-secondary">
+              <small class="text-secondary">Formati: MP4, MOV, AVI.</small>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-check-lg me-1"></i>{{ 'Aggiorna' if esercizio else 'Crea esercizio' }}
+    </button>
+    <a href="/pt/esercizi/" class="btn btn-outline-secondary">Annulla</a>
+  </div>
+</form>
+{% endblock %}

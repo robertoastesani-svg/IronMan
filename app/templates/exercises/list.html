@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}Libreria Esercizi – IronMan{% endblock %}
+{% block page_title %}Libreria Esercizi{% endblock %}
+
+{% block top_actions %}
+<button class="btn btn-sm btn-outline-info" onclick="openAiModal()">
+  <i class="bi bi-robot me-1"></i>Chiedi all'AI
+</button>
+<a href="/exercises/new" class="btn btn-sm btn-primary">
+  <i class="bi bi-plus-circle me-1"></i>Nuovo esercizio
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.phase-badge-1 { background:#10b981; }
+.phase-badge-2 { background:#3b82f6; }
+.phase-badge-3 { background:#a78bfa; }
+.phase-badge-all { background:#6b7280; }
+.cat-badge-strength  { background:#f59e0b; color:#000; }
+.cat-badge-core      { background:#06b6d4; color:#000; }
+.cat-badge-mobility  { background:#10b981; color:#000; }
+.cat-badge-cardio    { background:#ef4444; }
+.cat-badge-other     { background:#374151; }
+.ex-row:hover { background:rgba(255,255,255,.03); }
+.ex-desc { font-size:.8rem; color:#9ca3af; white-space:pre-line; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% if not exercises %}
+<div class="text-center py-5">
+  <i class="bi bi-lightning-charge" style="font-size:3rem;color:#4b5563"></i>
+  <p class="text-secondary mt-3">Nessun esercizio nella libreria.</p>
+  <a href="/exercises/new" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>Aggiungi il primo esercizio
+  </a>
+  <div class="mt-3">
+    <a href="/programs/import-703" class="text-secondary small">
+      oppure importa il piano Road to 70.3 per aggiungere 12 esercizi
+    </a>
+  </div>
+</div>
+{% else %}
+
+<!-- Tab fasi -->
+<ul class="nav nav-tabs mb-4" id="phaseTabs">
+  <li class="nav-item">
+    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-all-ex">
+      Tutti <span class="badge bg-secondary ms-1">{{ exercises|length }}</span>
+    </button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-p1">
+      <span class="badge phase-badge-1 me-1">F1</span>Risveglio
+      <span class="badge bg-secondary ms-1">{{ by_phase['1']|length }}</span>
+    </button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-p2">
+      <span class="badge phase-badge-2 me-1">F2</span>Costruzione
+      <span class="badge bg-secondary ms-1">{{ by_phase['2']|length }}</span>
+    </button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-p3">
+      <span class="badge phase-badge-3 me-1">F3</span>Consolidamento
+      <span class="badge bg-secondary ms-1">{{ by_phase['3']|length }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  {% for tab_id, tab_exercises in [('tab-all-ex', exercises), ('tab-p1', by_phase['1']), ('tab-p2', by_phase['2']), ('tab-p3', by_phase['3'])] %}
+  <div class="tab-pane fade {% if loop.first %}show active{% endif %}" id="{{ tab_id }}">
+    {% if not tab_exercises %}
+    <p class="text-secondary text-center py-4">Nessun esercizio in questa fase.</p>
+    {% else %}
+    <div class="card bg-dark border-0" style="border-radius:12px">
+      <div class="list-group list-group-flush">
+        {% for ex in tab_exercises %}
+        <div class="list-group-item bg-transparent border-secondary ex-row px-3 py-3 {{ 'opacity-50' if not ex.is_active else '' }}">
+          <div class="d-flex align-items-start gap-3">
+
+            <!-- phase + category badges -->
+            <div class="text-center" style="min-width:36px;margin-top:2px">
+              {% if ex.phase == '1' %}
+                <span class="badge phase-badge-1 d-block mb-1" style="font-size:.6rem">F1</span>
+              {% elif ex.phase == '2' %}
+                <span class="badge phase-badge-2 d-block mb-1" style="font-size:.6rem">F2</span>
+              {% elif ex.phase == '3' %}
+                <span class="badge phase-badge-3 d-block mb-1" style="font-size:.6rem">F3</span>
+              {% else %}
+                <span class="badge phase-badge-all d-block mb-1" style="font-size:.6rem">ALL</span>
+              {% endif %}
+              <span class="badge cat-badge-{{ ex.category }} d-block" style="font-size:.58rem">{{ ex.category }}</span>
+            </div>
+
+            <!-- content -->
+            <div class="flex-grow-1">
+              <div class="fw-semibold text-white">
+                {{ ex.name }}
+                {% if not ex.is_active %}
+                  <span class="badge bg-secondary ms-1" style="font-size:.6rem">Inattivo</span>
+                {% endif %}
+              </div>
+
+              {% if ex.muscles %}
+              <div class="small text-secondary" style="font-size:.75rem">
+                <i class="bi bi-person-arms-up me-1"></i>{{ ex.muscles }}
+              </div>
+              {% endif %}
+
+              {% if ex.sets or ex.reps_or_duration %}
+              <div class="small text-white mt-1">
+                {% if ex.sets %}<span class="badge bg-secondary me-1">{{ ex.sets }} serie</span>{% endif %}
+                {% if ex.reps_or_duration %}<span class="badge bg-secondary">{{ ex.reps_or_duration }}</span>{% endif %}
+              </div>
+              {% endif %}
+
+              <!-- Accordion descrizione -->
+              {% if ex.description or ex.focus or ex.modifications %}
+              <div class="mt-2">
+                <button class="btn btn-link btn-sm text-secondary p-0" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#desc-{{ ex.id }}">
+                  <i class="bi bi-chevron-down" style="font-size:.75rem"></i>
+                  <span style="font-size:.75rem">Dettagli</span>
+                </button>
+                <div class="collapse" id="desc-{{ ex.id }}">
+                  <div class="mt-2 ps-2 border-start border-secondary">
+                    {% if ex.description %}
+                    <div class="ex-desc mb-2">{{ ex.description }}</div>
+                    {% endif %}
+                    {% if ex.focus %}
+                    <div class="small mb-1">
+                      <i class="bi bi-bullseye text-warning me-1"></i>
+                      <strong class="text-white">Focus:</strong>
+                      <span class="text-secondary">{{ ex.focus }}</span>
+                    </div>
+                    {% endif %}
+                    {% if ex.modifications %}
+                    <div class="small">
+                      <i class="bi bi-tools text-info me-1"></i>
+                      <strong class="text-white">Varianti:</strong>
+                      <span class="text-secondary">{{ ex.modifications }}</span>
+                    </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- azioni -->
+            <div class="d-flex gap-1 flex-shrink-0">
+              <a href="/exercises/{{ ex.id }}/edit" class="btn btn-sm btn-outline-secondary" title="Modifica">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <form method="post" action="/exercises/{{ ex.id }}/toggle">
+                <button class="btn btn-sm {{ 'btn-outline-warning' if ex.is_active else 'btn-outline-success' }}"
+                        title="{{ 'Disattiva' if ex.is_active else 'Attiva' }}">
+                  <i class="bi {{ 'bi-eye-slash' if ex.is_active else 'bi-eye' }}"></i>
+                </button>
+              </form>
+              <button class="btn btn-sm btn-outline-danger"
+                      onclick="confirmExDelete({{ ex.id }}, '{{ ex.name | e }}')" title="Elimina">
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% endif %}
+
+<!-- Modal conferma eliminazione -->
+<div class="modal fade" id="deleteExModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title text-white">Elimina esercizio</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-secondary small">
+        Elimina <strong id="deleteExName" class="text-white"></strong>?
+      </div>
+      <div class="modal-footer border-secondary">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Annulla</button>
+        <form id="deleteExForm" method="post">
+          <button type="submit" class="btn btn-sm btn-danger">Elimina</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal AI suggerimento esercizi -->
+<div class="modal fade" id="aiModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title text-white">
+          <i class="bi bi-robot me-2 text-info"></i>AI – Aggiungi esercizi in base all'obiettivo
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="/exercises/ai-suggest" id="aiForm">
+        <div class="modal-body">
+          <label class="form-label text-white small fw-semibold">Descrivi il tuo obiettivo o cosa vuoi migliorare</label>
+          <textarea name="obiettivo" id="aiObiettivo" rows="4"
+            class="form-control bg-dark text-white border-secondary"
+            placeholder="Es: Voglio rinforzare i glutei e i femorali per migliorare la corsa. Ho dolori al ginocchio destro. Livello intermedio."
+            required></textarea>
+          <div class="text-secondary small mt-2">
+            Claude analizzerà gli esercizi già presenti e aggiungerà in coda quelli mancanti, evitando duplicati.
+          </div>
+          <div id="aiSpinner" class="d-none mt-3 text-center">
+            <div class="spinner-border spinner-border-sm text-info me-2"></div>
+            <span class="text-secondary small">Elaborazione in corso…</span>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="submit" class="btn btn-sm btn-info" id="aiSubmitBtn">
+            <i class="bi bi-stars me-1"></i>Genera esercizi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmExDelete(id, name) {
+  document.getElementById('deleteExName').textContent = name;
+  document.getElementById('deleteExForm').action = `/exercises/${id}/delete`;
+  new bootstrap.Modal(document.getElementById('deleteExModal')).show();
+}
+
+function openAiModal() {
+  document.getElementById('aiObiettivo').value = '';
+  new bootstrap.Modal(document.getElementById('aiModal')).show();
+}
+
+document.getElementById('aiForm').addEventListener('submit', () => {
+  document.getElementById('aiSpinner').classList.remove('d-none');
+  document.getElementById('aiSubmitBtn').disabled = true;
+  document.getElementById('aiSubmitBtn').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Elaborazione…';
+});
+</script>
+{% endblock %}

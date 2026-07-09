@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ cliente.nome_completo }} – IronMan{% endblock %}
+{% block page_title %}{{ cliente.nome_completo }}{% endblock %}
+
+{% block top_actions %}
+<a href="/pt/clienti/{{ cliente.id }}/edit" class="btn btn-sm btn-outline-light">
+  <i class="bi bi-pencil"></i> Modifica
+</a>
+<a href="/pt/misurazioni/{{ cliente.id }}" class="btn btn-sm btn-outline-info">
+  <i class="bi bi-activity"></i> Misurazioni
+</a>
+<a href="/pt/workout/?cliente_id={{ cliente.id }}" class="btn btn-sm btn-outline-warning">
+  <i class="bi bi-play-circle"></i> Workout
+</a>
+<form method="post" action="/pt/clienti/{{ cliente.id }}/delete" class="d-inline"
+      onsubmit="return confirm('Eliminare {{ cliente.nome_completo }}? Tutti i workout e le misurazioni verranno cancellati.')">
+  <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+</form>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI rapidi -->
+<div class="row g-3 mb-4">
+  {% set kpis = [
+    ('Peso', (cliente.peso_kg|string + ' kg') if cliente.peso_kg else '–', 'bi-person-fill', '#3b82f6'),
+    ('BMI', cliente.bmi if cliente.bmi else '–', 'bi-calculator', '#10b981'),
+    ('% Grasso', (cliente.perc_grasso|string + ' %') if cliente.perc_grasso else '–', 'bi-droplet-half', '#f59e0b'),
+    ('Massa magra', (cliente.massa_magra_kg|string + ' kg') if cliente.massa_magra_kg else '–', 'bi-lightning-charge', '#a78bfa'),
+  ] %}
+  {% for label, val, icon, color in kpis %}
+  <div class="col-6 col-md-3">
+    <div class="card bg-dark border-secondary kpi-card p-3">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <i class="bi {{ icon }}" style="color:{{ color }}"></i>
+        <span class="kpi-label">{{ label }}</span>
+      </div>
+      <div class="kpi-value" style="color:{{ color }};font-size:1.5rem">{{ val }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <!-- Anagrafica -->
+  <div class="col-md-6">
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary"><i class="bi bi-person-vcard me-2"></i>Anagrafica</div>
+      <div class="card-body">
+        <table class="table table-dark table-sm table-borderless mb-0">
+          {% if cliente.data_nascita %}<tr><td class="text-secondary">Data nascita</td><td>{{ cliente.data_nascita }}</td></tr>{% endif %}
+          {% if cliente.sesso %}<tr><td class="text-secondary">Sesso</td><td>{{ 'Maschio' if cliente.sesso == 'M' else 'Femmina' }}</td></tr>{% endif %}
+          {% if cliente.email %}<tr><td class="text-secondary">Email</td><td>{{ cliente.email }}</td></tr>{% endif %}
+          {% if cliente.telefono %}<tr><td class="text-secondary">Telefono</td><td>{{ cliente.telefono }}</td></tr>{% endif %}
+          {% if cliente.livello_attivita %}<tr><td class="text-secondary">Attività</td><td>{{ cliente.livello_attivita }}</td></tr>{% endif %}
+          {% if cliente.livello_competenza %}<tr><td class="text-secondary">Competenza</td><td>{{ cliente.livello_competenza }}</td></tr>{% endif %}
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Misure antropometriche -->
+  <div class="col-md-6">
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary"><i class="bi bi-body-text me-2"></i>Misure corporee (cm)</div>
+      <div class="card-body">
+        <div class="row g-2">
+          {% set misure = [
+            ('Altezza', cliente.altezza_cm),('Vita', cliente.vita_cm),('Fianchi', cliente.fianchi_cm),
+            ('Torace', cliente.torace_cm),('Spalle', cliente.spalle_cm),
+            ('Braccio DX', cliente.braccio_dx_cm),('Braccio SX', cliente.braccio_sx_cm),
+            ('Coscia DX', cliente.coscia_dx_cm),('Coscia SX', cliente.coscia_sx_cm),
+            ('Polpaccio DX', cliente.polpaccio_dx_cm),('Polpaccio SX', cliente.polpaccio_sx_cm),
+          ] %}
+          {% for label, val in misure %}
+          {% if val %}
+          <div class="col-6">
+            <div class="d-flex justify-content-between border-bottom border-secondary pb-1">
+              <span class="text-secondary small">{{ label }}</span>
+              <span class="text-white small fw-semibold">{{ val }} cm</span>
+            </div>
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Obiettivi & Macros -->
+  {% if cliente.obiettivo_principale or cliente.kcal_giornaliere %}
+  <div class="col-md-6">
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary"><i class="bi bi-trophy me-2"></i>Obiettivi & Nutrizione</div>
+      <div class="card-body">
+        {% if cliente.obiettivo_principale %}
+        <div class="mb-3">
+          <span class="badge fs-6" style="background:#1e3a5f;color:#93c5fd">{{ cliente.obiettivo_principale }}</span>
+          {% if cliente.obiettivo_note %}<p class="text-secondary small mt-2 mb-0">{{ cliente.obiettivo_note }}</p>{% endif %}
+        </div>
+        {% endif %}
+        {% if cliente.kcal_giornaliere %}
+        <div class="row g-2 text-center">
+          {% for label, val, color in [('Kcal', cliente.kcal_giornaliere, '#f59e0b'),('Proteine', (cliente.proteine_g|string+'g') if cliente.proteine_g else '–', '#10b981'),('Carboidrati', (cliente.carboidrati_g|string+'g') if cliente.carboidrati_g else '–', '#3b82f6'),('Grassi', (cliente.grassi_g|string+'g') if cliente.grassi_g else '–', '#ef4444')] %}
+          <div class="col-3">
+            <div style="color:{{ color }};font-size:1.1rem;font-weight:700">{{ val }}</div>
+            <div class="text-secondary" style="font-size:.7rem">{{ label }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Anamnesi -->
+  {% if cliente.patologie or cliente.farmaci or cliente.infortuni or cliente.note_anamnesi %}
+  <div class="col-md-6">
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary"><i class="bi bi-clipboard2-pulse me-2"></i>Anamnesi</div>
+      <div class="card-body">
+        {% for label, val in [('Patologie', cliente.patologie),('Farmaci', cliente.farmaci),('Infortuni', cliente.infortuni),('Note', cliente.note_anamnesi)] %}
+        {% if val %}
+        <div class="mb-2">
+          <div class="text-secondary small">{{ label }}</div>
+          <div class="text-white small">{{ val }}</div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

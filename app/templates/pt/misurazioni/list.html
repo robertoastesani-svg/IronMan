@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Misurazioni – {{ cliente.nome_completo }} – IronMan{% endblock %}
+{% block page_title %}Misurazioni – {{ cliente.nome_completo }}{% endblock %}
+
+{% block top_actions %}
+<a href="/pt/clienti/{{ cliente.id }}" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left"></i> Profilo
+</a>
+<a href="/pt/misurazioni/{{ cliente.id }}/new" class="btn btn-sm btn-primary">
+  <i class="bi bi-plus-circle"></i> Nuova misurazione
+</a>
+{% endblock %}
+
+{% block content %}
+
+{% if misurazioni %}
+<!-- Grafico peso & composizione -->
+<div class="card bg-dark border-secondary mb-4">
+  <div class="card-header border-secondary"><i class="bi bi-graph-up me-2"></i>Andamento nel tempo</div>
+  <div class="card-body">
+    <div id="chartPeso" style="height:260px"></div>
+  </div>
+</div>
+
+<!-- Tabella misurazioni -->
+<div class="card bg-dark border-secondary">
+  <div class="card-header border-secondary"><i class="bi bi-table me-2"></i>Storico misurazioni</div>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0" id="misTable">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Peso (kg)</th>
+          <th>BMI</th>
+          <th>% Grasso</th>
+          <th>Massa magra</th>
+          <th>FC (bpm)</th>
+          <th>Pressione</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in misurazioni %}
+        <tr>
+          <td class="fw-semibold">{{ m.data }}</td>
+          <td>{{ m.peso_kg or '–' }}</td>
+          <td>{{ m.bmi or '–' }}</td>
+          <td>{{ (m.perc_grasso|string + ' %') if m.perc_grasso else '–' }}</td>
+          <td>{{ (m.massa_magra_kg|string + ' kg') if m.massa_magra_kg else '–' }}</td>
+          <td>{{ m.frequenza_cardiaca or '–' }}</td>
+          <td>
+            {% if m.pressione_sistolica %}
+            {{ m.pressione_sistolica }}/{{ m.pressione_diastolica or '?' }}
+            {% else %}–{% endif %}
+          </td>
+          <td class="text-end">
+            <a href="/pt/misurazioni/{{ cliente.id }}/edit/{{ m.id }}" class="btn btn-sm btn-outline-secondary me-1">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <form method="post" action="/pt/misurazioni/{{ cliente.id }}/delete/{{ m.id }}" class="d-inline"
+                  onsubmit="return confirm('Eliminare la misurazione del {{ m.data }}?')">
+              <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="text-center py-5">
+  <i class="bi bi-activity" style="font-size:3rem;color:#374151"></i>
+  <p class="text-secondary mt-3">Nessuna misurazione per {{ cliente.nome_completo }}.</p>
+  <a href="/pt/misurazioni/{{ cliente.id }}/new" class="btn btn-primary mt-2">
+    <i class="bi bi-plus-circle"></i> Prima misurazione
+  </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if misurazioni %}
+<script>
+fetch('/pt/misurazioni/{{ cliente.id }}/json')
+  .then(r => r.json())
+  .then(data => {
+    const dates = data.map(d => d.data);
+    const traces = [
+      { x: dates, y: data.map(d => d.peso_kg), name: 'Peso (kg)', line: { color: '#3b82f6' } },
+      { x: dates, y: data.map(d => d.perc_grasso), name: '% Grasso', yaxis: 'y2', line: { color: '#f59e0b', dash: 'dot' } },
+      { x: dates, y: data.map(d => d.massa_magra_kg), name: 'Massa magra (kg)', line: { color: '#10b981' } },
+    ].filter(t => t.y.some(v => v != null));
+
+    Plotly.newPlot('chartPeso', traces, {
+      paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+      font: { color: '#9ca3af' },
+      xaxis: { gridcolor: '#1f2937' },
+      yaxis: { gridcolor: '#1f2937', title: 'kg' },
+      yaxis2: { overlaying: 'y', side: 'right', title: '%', gridcolor: '#1f2937' },
+      legend: { orientation: 'h', y: -0.2 },
+      margin: { t: 10, b: 40, l: 50, r: 50 },
+    }, { responsive: true });
+  });
+</script>
+{% endif %}
+{% endblock %}

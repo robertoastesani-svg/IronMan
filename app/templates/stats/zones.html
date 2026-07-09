@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Zone cardiache – IronMan{% endblock %}
+{% block page_title %}Distribuzione zone cardiache{% endblock %}
+
+{% block styles %}
+<style>
+.zone-bar { height:8px; border-radius:4px; }
+.zone-pill { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }
+.sport-card { background:#1e293b; border-radius:12px; border:1px solid rgba(255,255,255,.07); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% if not lthr %}
+<div class="alert alert-warning">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  Imposta la tua <strong>LTHR (soglia lattato HR)</strong> nel
+  <a href="/users/profile" class="alert-link">profilo atleta</a> per classificare le zone.
+</div>
+{% endif %}
+
+<div class="row g-2 mb-4">
+  {% for zone, color, label, desc in [
+    ('Z1','#6b7280','Recupero','< 68% LTHR'),
+    ('Z2','#10b981','Aerobico','68-83% LTHR'),
+    ('Z3','#3b82f6','Tempo','83-94% LTHR'),
+    ('Z4','#f59e0b','Soglia','94-105% LTHR'),
+    ('Z5','#ef4444','VO₂max','> 105% LTHR'),
+  ] %}
+  <div class="col">
+    <div class="p-2 rounded-2 text-center" style="background:{{ color }}22;border:1px solid {{ color }}44">
+      <div style="color:{{ color }};font-weight:700;font-size:.85rem">{{ zone }}</div>
+      <div class="text-white" style="font-size:.75rem">{{ label }}</div>
+      <div class="text-secondary" style="font-size:.65rem">{{ desc }}</div>
+    </div>
+  </div>
+  {% endfor %}
+  {% if lthr %}
+  <div class="col-auto d-flex align-items-center">
+    <div class="text-secondary small">LTHR: <strong class="text-white">{{ lthr }} bpm</strong></div>
+  </div>
+  {% endif %}
+</div>
+
+{% if not has_data %}
+<div class="text-center py-5 text-secondary">
+  <i class="bi bi-pie-chart" style="font-size:3rem;color:#4b5563"></i>
+  <p class="mt-3">Nessuna attività RUN/BIKE/SWIM con dati cardiaci.</p>
+  <a href="/activities/upload" class="btn btn-outline-primary btn-sm">Import CSV Garmin</a>
+</div>
+{% else %}
+
+{# ── % Z2 alert ──────────────────────────────────────────────────────────── #}
+{% if z2_pct %}
+<div class="mb-4 p-3 rounded-3" style="background:#1e293b;border:1px solid rgba(255,255,255,.07)">
+  <div class="d-flex flex-wrap gap-4">
+    {% for sp, pct in z2_pct.items() %}
+    <div>
+      <span class="text-secondary small">{{ sp }} in Z2: </span>
+      <strong class="{{ 'text-success' if pct >= 70 else ('text-warning' if pct >= 50 else 'text-danger') }}">
+        {{ pct }}%
+      </strong>
+      {% if pct >= 70 %}<i class="bi bi-check-circle-fill text-success ms-1"></i>
+      {% elif pct >= 50 %}<i class="bi bi-exclamation-circle text-warning ms-1"></i>
+      {% else %}<i class="bi bi-x-circle text-danger ms-1"></i>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="text-secondary small ms-auto">
+      Obiettivo IronMan Z2: ≥ 70% del volume totale per sport
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ── Grafici per sport ───────────────────────────────────────────────────── #}
+<div class="row g-3">
+{% for sp, ch in charts.items() %}
+<div class="col-md-4">
+  <div class="sport-card p-3">
+    <h6 class="text-white mb-3">
+      {% if sp == 'RUN' %}<i class="bi bi-person-running text-success me-2"></i>
+      {% elif sp == 'BIKE' %}<i class="bi bi-bicycle text-primary me-2"></i>
+      {% elif sp == 'SWIM' %}<i class="bi bi-water text-info me-2"></i>
+      {% endif %}{{ sp }}
+      {% if sp in z2_pct %}
+      <span class="badge ms-2 {{ 'bg-success' if z2_pct[sp] >= 70 else ('bg-warning text-dark' if z2_pct[sp] >= 50 else 'bg-danger') }}">
+        {{ z2_pct[sp] }}% Z2
+      </span>
+      {% endif %}
+    </h6>
+
+    <div id="zone-chart-{{ sp }}" style="height:240px"></div>
+
+    <div class="mt-2">
+      {% for row in ch.table %}
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="zone-pill" style="background:{{ row.color }}"></span>
+        <span class="text-secondary" style="font-size:.75rem;min-width:80px">{{ row.label }}</span>
+        <div class="flex-grow-1 zone-bar" style="background:{{ row.color }}{{ '%02x'|format(row.pct * 2) }}">
+          <div class="zone-bar" style="width:{{ row.pct }}%;background:{{ row.color }}"></div>
+        </div>
+        <span class="text-white" style="font-size:.75rem;min-width:40px;text-align:right">{{ row.hours }}h</span>
+        <span class="text-secondary" style="font-size:.7rem;min-width:30px">{{ row.pct }}%</span>
+      </div>
+      {% endfor %}
+    </div>
+
+  </div>
+</div>
+{% endfor %}
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% for sp, ch in charts.items() %}
+(function(){
+  const cfg = {{ ch | tojson }};
+  Plotly.newPlot('zone-chart-{{ sp }}', cfg.data, cfg.layout, {responsive:true, displayModeBar:false});
+})();
+{% endfor %}
+</script>
+{% endblock %}

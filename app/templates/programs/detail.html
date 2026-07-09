@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}{{ plan.name }} – IronMan{% endblock %}
+{% block page_title %}{{ plan.name }}{% endblock %}
+
+{% block top_actions %}
+<a href="/programs/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Piani
+</a>
+{% if not plan.is_active %}
+<form method="post" action="/programs/{{ plan.id }}/activate" class="d-inline">
+  <button class="btn btn-sm btn-outline-success">
+    <i class="bi bi-check2-circle me-1"></i>Attiva
+  </button>
+</form>
+{% else %}
+<span class="badge bg-success">Piano attivo</span>
+{% endif %}
+<a href="/programs/{{ plan.id }}/session/new" class="btn btn-sm btn-primary">
+  <i class="bi bi-plus-circle me-1"></i>Sessione
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+/* sport pills */
+.sport-RUN      { background:#10b981; color:#fff; }
+.sport-BIKE     { background:#3b82f6; color:#fff; }
+.sport-SWIM     { background:#06b6d4; color:#fff; }
+.sport-STRENGTH { background:#f59e0b; color:#000; }
+.sport-BRICK    { background:#8b5cf6; color:#fff; }
+.sport-REST     { background:#374151; color:#9ca3af; }
+.sport-OTHER    { background:#4b5563; color:#fff; }
+
+.session-pill {
+  border-radius:6px;
+  padding:4px 8px;
+  font-size:.72rem;
+  cursor:pointer;
+  transition:opacity .15s;
+  display:block;
+  margin-bottom:3px;
+  line-height:1.3;
+}
+.session-pill:hover { opacity:.8; text-decoration:none; }
+
+.day-col { min-width:110px; }
+.day-header { font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:#6b7280; margin-bottom:6px; }
+.week-label { font-size:.75rem; color:#9ca3af; min-width:48px; }
+
+.phase-strip {
+  height:4px;
+  border-radius:2px;
+  margin-bottom:4px;
+}
+.phase-1 { background:#10b981; }
+.phase-2 { background:#3b82f6; }
+.phase-3 { background:#a78bfa; }
+
+.week-card { background:#1e293b; border-radius:10px; border:1px solid rgba(255,255,255,.06); }
+.week-card:hover { border-color:rgba(255,255,255,.12); }
+
+.today-mark { border:2px solid #f59e0b !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Piano info -->
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <div class="card bg-dark border-0" style="background:#1e293b!important;border-radius:12px">
+      <div class="card-body">
+        {% if plan.description %}
+        <p class="text-secondary small mb-2">{{ plan.description }}</p>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-3">
+          {% if plan.goal_event_type %}
+          <div class="small">
+            <span class="text-secondary">Obiettivo</span><br>
+            <strong class="text-white">{{ plan.goal_event_type | replace('_', ' ') | upper }}</strong>
+          </div>
+          {% endif %}
+          {% if plan.goal_event_date %}
+          <div class="small">
+            <span class="text-secondary">Data gara</span><br>
+            <strong class="text-white">{{ plan.goal_event_date.strftime('%d/%m/%Y') }}</strong>
+          </div>
+          {% endif %}
+          <div class="small">
+            <span class="text-secondary">Settimane</span><br>
+            <strong class="text-white">{{ plan.total_weeks }}</strong>
+          </div>
+          <div class="small">
+            <span class="text-secondary">Creato</span><br>
+            <strong class="text-white">{{ plan.created_at.strftime('%d/%m/%Y') }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card bg-dark border-0 h-100" style="background:#1e293b!important;border-radius:12px">
+      <div class="card-body">
+        <div class="small text-secondary mb-2">Legenda sport</div>
+        <div class="d-flex flex-wrap gap-1">
+          {% for sport in ['RUN','BIKE','SWIM','STRENGTH','BRICK','REST'] %}
+          <span class="session-pill sport-{{ sport }}" style="cursor:default">{{ sport }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fase strips -->
+<div class="row g-2 mb-3">
+  {% set phase_labels = [('Risveglio', 'phase-1', '1-3'), ('Costruzione', 'phase-2', '4-6'), ('Consolidamento', 'phase-3', '7-9')] %}
+  {% for label, cls, weeks in phase_labels %}
+  <div class="col-4">
+    <div class="phase-strip {{ cls }}"></div>
+    <div class="small text-secondary" style="font-size:.7rem">
+      <strong class="text-white">{{ label }}</strong> · Sett. {{ weeks }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Accordion settimane -->
+<div class="accordion" id="weeksAccordion">
+{% for week_num in range(1, total_weeks + 1) %}
+
+  {% if week_num <= 3 %}
+    {% set phase_cls = 'phase-1' %}
+    {% set phase_label = 'Risveglio' %}
+  {% elif week_num <= 6 %}
+    {% set phase_cls = 'phase-2' %}
+    {% set phase_label = 'Costruzione' %}
+  {% else %}
+    {% set phase_cls = 'phase-3' %}
+    {% set phase_label = 'Consolidamento' %}
+  {% endif %}
+
+  {# Calcola TSS settimana #}
+  {% set week_sessions = [] %}
+  {% for day in range(1, 8) %}
+    {% for s in grid.get(week_num, {}).get(day, []) %}
+      {% set _ = week_sessions.append(s) %}
+    {% endfor %}
+  {% endfor %}
+  {% set total_tss = namespace(v=0) %}
+  {% for s in week_sessions %}
+    {% set total_tss.v = total_tss.v + (s.target_tss or 0) %}
+  {% endfor %}
+
+  <div class="accordion-item border-0 mb-2">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed py-2 px-3"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#week-{{ week_num }}"
+              style="background:#1e293b;color:#e2e8f0;border-radius:10px;font-size:.85rem">
+        <div class="phase-strip {{ phase_cls }}" style="width:3px;height:28px;border-radius:2px;margin-right:10px;flex-shrink:0"></div>
+        <span class="me-2 fw-bold">Settimana {{ week_num }}</span>
+        <span class="text-secondary me-auto" style="font-size:.75rem">{{ phase_label }}</span>
+        {% if total_tss.v > 0 %}
+        <span class="badge bg-secondary ms-2" style="font-size:.65rem">TSS {{ total_tss.v | round(0) | int }}</span>
+        {% endif %}
+        <span class="badge bg-dark border border-secondary ms-2" style="font-size:.65rem">
+          {{ week_sessions | length }} sessioni
+        </span>
+      </button>
+    </h2>
+
+    <div id="week-{{ week_num }}" class="accordion-collapse collapse">
+      <div class="accordion-body p-3">
+        <div class="d-flex gap-2 overflow-auto pb-1">
+
+          {% set day_labels = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'] %}
+          {% for day_idx in range(1, 8) %}
+          <div class="day-col flex-shrink-0">
+            <div class="day-header">{{ day_labels[day_idx - 1] }}</div>
+
+            {% set day_sessions = grid.get(week_num, {}).get(day_idx, []) %}
+            {% if day_sessions %}
+              {% for sess in day_sessions %}
+              <div class="session-pill sport-{{ sess.sport }}"
+                   onclick="openSession({{ sess.id }}, {{ plan.id }})"
+                   title="{{ sess.title }}">
+                <div class="fw-semibold" style="font-size:.7rem">{{ sess.sport }}</div>
+                <div style="font-size:.68rem;opacity:.9;line-height:1.2">
+                  {{ sess.title[:28] }}{% if sess.title|length > 28 %}…{% endif %}
+                </div>
+                {% if sess.target_duration_min %}
+                <div style="font-size:.63rem;opacity:.75">{{ sess.target_duration_min }}min</div>
+                {% endif %}
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="height:52px;border:1px dashed rgba(255,255,255,.08);border-radius:6px;
+                           display:flex;align-items:center;justify-content:center">
+                <a href="/programs/{{ plan.id }}/session/new?week={{ week_num }}&day={{ day_idx }}"
+                   class="text-secondary" style="font-size:1.1rem;text-decoration:none"
+                   title="Aggiungi sessione">+</a>
+              </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+{% endfor %}
+</div>
+
+<!-- Modal dettaglio / azioni sessione -->
+<div class="modal fade" id="sessionModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content bg-dark border-secondary">
+      <div class="modal-header border-secondary">
+        <h6 class="modal-title text-white" id="sessionModalTitle">Sessione</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="sessionModalBody">
+        <p class="text-secondary">Caricamento…</p>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+        <a href="#" id="sessionEditBtn" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-pencil me-1"></i>Modifica
+        </a>
+        <form id="sessionDeleteForm" method="post">
+          <button type="submit" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-trash3 me-1"></i>Elimina
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script>
+// Sessioni inline data (evita fetch)
+const sessions = {
+  {% for week_num in range(1, total_weeks + 1) %}
+  {% for day_idx in range(1, 8) %}
+  {% for sess in grid.get(week_num, {}).get(day_idx, []) %}
+  {{ sess.id }}: {
+    id: {{ sess.id }},
+    sport: "{{ sess.sport }}",
+    title: {{ sess.title | tojson }},
+    detail: {{ (sess.detail or '') | tojson }},
+    zone: {{ (sess.zone or '') | tojson }},
+    week: {{ sess.week_number }},
+    day: {{ sess.day_number }},
+    duration: {{ sess.target_duration_min or 'null' }},
+    tss: {{ sess.target_tss or 'null' }},
+    distance: {{ sess.target_distance_km or 'null' }},
+  },
+  {% endfor %}
+  {% endfor %}
+  {% endfor %}
+};
+
+const dayNames = ['', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+const planId = {{ plan.id }};
+
+function openSession(sessId, planId_) {
+  const s = sessions[sessId];
+  if (!s) return;
+
+  document.getElementById('sessionModalTitle').textContent = s.title;
+  document.getElementById('sessionEditBtn').href = `/programs/${planId_}/session/${sessId}`;
+  document.getElementById('sessionDeleteForm').action = `/programs/${planId_}/session/${sessId}/delete`;
+
+  const sportColors = {
+    RUN:'#10b981', BIKE:'#3b82f6', SWIM:'#06b6d4',
+    STRENGTH:'#f59e0b', BRICK:'#8b5cf6', REST:'#374151', OTHER:'#4b5563'
+  };
+
+  let meta = `<div class="d-flex flex-wrap gap-2 mb-3">`;
+  meta += `<span class="badge" style="background:${sportColors[s.sport]||'#6b7280'}">${s.sport}</span>`;
+  meta += `<span class="badge bg-secondary">Sett. ${s.week} – ${dayNames[s.day]}</span>`;
+  if (s.zone) meta += `<span class="badge bg-secondary">${s.zone}</span>`;
+  if (s.duration) meta += `<span class="badge bg-secondary"><i class="bi bi-clock me-1"></i>${s.duration} min</span>`;
+  if (s.tss) meta += `<span class="badge bg-secondary">TSS ${Math.round(s.tss)}</span>`;
+  if (s.distance) meta += `<span class="badge bg-secondary">${s.distance} km</span>`;
+  meta += `</div>`;
+
+  const detailHtml = s.detail ? marked.parse(s.detail) : '<p class="text-secondary">Nessun dettaglio.</p>';
+
+  document.getElementById('sessionModalBody').innerHTML = meta + detailHtml;
+  new bootstrap.Modal(document.getElementById('sessionModal')).show();
+}
+
+// Auto-apri settimana corrente
+(function(){
+  const today = new Date();
+  // Cerca la prima settimana il cui accordion è stato indicato come "oggi"
+  // Semplice: apri sempre la settimana 1 se nessuna logica
+  // La logica vera richiederebbe la data di inizio piano dal server
+})();
+</script>
+{% endblock %}

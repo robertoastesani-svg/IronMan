@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if workout else 'Nuovo' }} Workout PT – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if workout else 'Nuovo' }} workout{% endblock %}
+
+{% block styles %}
+<style>
+  .esercizio-row { background: #1e293b; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .drag-handle { cursor: grab; color: #4b5563; }
+  .drag-handle:active { cursor: grabbing; }
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="post" id="workoutForm">
+
+  <!-- Header workout -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-play-circle me-2"></i>Impostazioni workout</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-12">
+          <label class="form-label text-secondary small">Nome workout *</label>
+          <input type="text" name="nome" class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.nome if workout else '' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Data</label>
+          <input type="date" name="data_workout" class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.data_workout if workout else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Numero round</label>
+          <input type="number" name="numero_round" min="1" max="10"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.numero_round if workout else 1 }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Pausa tra round (sec)</label>
+          <input type="number" name="pausa_tra_round_secondi" min="0"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.pausa_tra_round_secondi if workout else 60 }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Testo slide finale</label>
+          <input type="text" name="testo_fine" class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.testo_fine if workout and workout.testo_fine else '' }}"
+                 placeholder="Allenamento completato!">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label text-secondary small">Note</label>
+          <input type="text" name="note" class="form-control bg-dark text-white border-secondary"
+                 value="{{ workout.note if workout and workout.note else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista esercizi -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-list-ol me-2"></i>Esercizi</span>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="addEsercizioBtn">
+        <i class="bi bi-plus"></i> Aggiungi
+      </button>
+    </div>
+    <div class="card-body" id="eserciziList">
+      {% if workout and workout.esercizi %}
+        {% for we in workout.esercizi|sort(attribute='ordine') %}
+        <div class="esercizio-row" data-idx="{{ loop.index0 }}">
+          <div class="d-flex align-items-start gap-3">
+            <span class="drag-handle mt-2"><i class="bi bi-grip-vertical"></i></span>
+            <div class="flex-grow-1">
+              <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                  <label class="form-label text-secondary small">Esercizio</label>
+                  <select name="esercizi_ids[]" class="form-select form-select-sm bg-dark text-white border-secondary" required>
+                    <option value="">– seleziona –</option>
+                    {% for e in esercizi %}
+                    <option value="{{ e.id }}" {{ 'selected' if we.esercizio_id == e.id }}>{{ e.nome }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label text-secondary small">Serie</label>
+                  <input type="number" name="serie[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary"
+                         value="{{ we.serie or '' }}" placeholder="–">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label text-secondary small">Ripetizioni</label>
+                  <input type="number" name="ripetizioni[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary"
+                         value="{{ we.ripetizioni or '' }}" placeholder="–">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label text-secondary small">Durata (s)</label>
+                  <input type="number" name="durata_secondi[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary"
+                         value="{{ we.durata_secondi or '' }}" placeholder="–">
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label text-secondary small">Pausa dopo (s)</label>
+                  <input type="number" name="pausa_dopo_secondi[]" min="0" class="form-control form-control-sm bg-dark text-white border-secondary"
+                         value="{{ we.pausa_dopo_secondi or 10 }}">
+                </div>
+                <div class="col-md-10">
+                  <label class="form-label text-secondary small">Testo istruzione (nella slide di pausa)</label>
+                  <input type="text" name="testo_istruzione[]" class="form-control form-control-sm bg-dark text-white border-secondary"
+                         value="{{ we.testo_istruzione or '' }}" placeholder="es. Respira e preparati per…">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger w-100 remove-row">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div class="card-footer border-secondary text-secondary small">
+      <i class="bi bi-info-circle me-1"></i>
+      Almeno un esercizio con video è richiesto per il rendering.
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-check-lg me-1"></i>{{ 'Aggiorna' if workout else 'Crea workout' }}
+    </button>
+    <a href="{{ '/pt/workout/' + (workout.id|string) if workout else '/pt/workout/' }}" class="btn btn-outline-secondary">Annulla</a>
+  </div>
+</form>
+
+<!-- Template riga esercizio (clonato via JS) -->
+<template id="esercizioRowTemplate">
+  <div class="esercizio-row">
+    <div class="d-flex align-items-start gap-3">
+      <span class="drag-handle mt-2"><i class="bi bi-grip-vertical"></i></span>
+      <div class="flex-grow-1">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label text-secondary small">Esercizio</label>
+            <select name="esercizi_ids[]" class="form-select form-select-sm bg-dark text-white border-secondary" required>
+              <option value="">– seleziona –</option>
+              {% for e in esercizi %}
+              <option value="{{ e.id }}">{{ e.nome }}{% if e.video_path %} ▶{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label text-secondary small">Serie</label>
+            <input type="number" name="serie[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="–">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label text-secondary small">Ripetizioni</label>
+            <input type="number" name="ripetizioni[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="–">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label text-secondary small">Durata (s)</label>
+            <input type="number" name="durata_secondi[]" min="1" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="–">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label text-secondary small">Pausa dopo (s)</label>
+            <input type="number" name="pausa_dopo_secondi[]" min="0" class="form-control form-control-sm bg-dark text-white border-secondary" value="10">
+          </div>
+          <div class="col-md-10">
+            <label class="form-label text-secondary small">Testo istruzione</label>
+            <input type="text" name="testo_istruzione[]" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="es. Respira e preparati per…">
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button type="button" class="btn btn-sm btn-outline-danger w-100 remove-row">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('addEsercizioBtn').addEventListener('click', () => {
+  const tmpl = document.getElementById('esercizioRowTemplate').content.cloneNode(true);
+  document.getElementById('eserciziList').appendChild(tmpl);
+});
+document.getElementById('eserciziList').addEventListener('click', e => {
+  if (e.target.closest('.remove-row')) {
+    e.target.closest('.esercizio-row').remove();
+  }
+});
+</script>
+{% endblock %}

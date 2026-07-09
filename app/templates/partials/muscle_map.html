@@ -1,0 +1,414 @@
+{% set _editable = muscle_editable | default(false) %}
+<div class="col-12">
+  {% if _editable %}<style>#s_muscle_map [data-muscle]{cursor:pointer}#s_muscle_map [data-muscle]:hover{opacity:.85}</style>{% endif %}
+  <label class="form-label text-secondary small d-flex align-items-center gap-2">
+    {{ map_title | default('Muscoli coinvolti') }}
+    <span class="text-secondary" style="font-size:.68rem;font-weight:400">{% if _editable %}clic per modificare: grigio &rarr; rosso (primario) &rarr; ambra (secondario){% else %}guida visiva{% endif %}</span>
+  </label>
+  {% if _editable %}<input type="hidden" name="muscle_groups" id="s_muscle_input">{% endif %}
+  <div id="s_muscle_map" class="p-2 rounded" style="background:#0f172a;border:1px solid rgba(255,255,255,.06)">
+    <svg width="100%" viewBox="0 0 720 470" role="img" xmlns="http://www.w3.org/2000/svg">
+      <title>Muscoli coinvolti nella sessione</title>
+
+      <!-- ===== NON-MUSCLE BODY PARTS (head, neck, hands, knees, feet) ===== -->
+      <g fill="#8a9bb0" stroke="#5e6b7d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- FRONT: head -->
+        <ellipse cx="175" cy="34" rx="18" ry="22"/>
+        <!-- FRONT: neck -->
+        <path d="M165,54 C164,58 163,63 162,68 L188,68 C187,63 186,58 185,54 Z"/>
+        <!-- FRONT: hands -->
+        <path d="M107,258 C103,262 101,270 104,276 C107,280 112,278 114,272 C116,266 113,258 107,258 Z"/>
+        <path d="M243,258 C247,262 249,270 246,276 C243,280 238,278 236,272 C234,266 237,258 243,258 Z"/>
+        <!-- FRONT: kneecaps -->
+        <ellipse cx="159" cy="328" rx="11" ry="9"/>
+        <ellipse cx="191" cy="328" rx="11" ry="9"/>
+        <!-- FRONT: feet -->
+        <path d="M149,412 C145,416 143,422 147,426 L167,426 L167,412 Z"/>
+        <path d="M201,412 C205,416 207,422 203,426 L183,426 L183,412 Z"/>
+        <!-- BACK: head -->
+        <ellipse cx="545" cy="34" rx="18" ry="22"/>
+        <!-- BACK: neck -->
+        <path d="M535,54 C534,58 533,63 532,68 L558,68 C557,63 556,58 555,54 Z"/>
+        <!-- BACK: hands -->
+        <path d="M477,258 C473,262 471,270 474,276 C477,280 482,278 484,272 C486,266 483,258 477,258 Z"/>
+        <path d="M613,258 C617,262 619,270 616,276 C613,280 608,278 606,272 C604,266 607,258 613,258 Z"/>
+        <!-- BACK: kneecaps -->
+        <ellipse cx="529" cy="328" rx="11" ry="9"/>
+        <ellipse cx="561" cy="328" rx="11" ry="9"/>
+        <!-- BACK: feet -->
+        <path d="M519,412 C515,416 513,422 517,426 L537,426 L537,412 Z"/>
+        <path d="M571,412 C575,416 577,422 573,426 L553,426 L553,412 Z"/>
+      </g>
+
+      <!-- ===== MUSCLE GROUPS ===== -->
+
+      <!-- TRAPEZIO: front=neck-to-shoulder slope, back=diamond -->
+      <g data-muscle="trapezio" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Front L -->
+        <path d="M164,66 C159,70 148,76 134,83 C131,85 133,89 137,87 C150,81 161,74 166,70 Z"/>
+        <!-- Front R -->
+        <path d="M186,66 C191,70 202,76 216,83 C219,85 217,89 213,87 C200,81 189,74 184,70 Z"/>
+        <!-- Back upper -->
+        <path d="M545,56 C540,62 530,72 518,80 L521,90 C532,82 541,70 545,62 Z"/>
+        <path d="M545,56 C550,62 560,72 572,80 L569,90 C558,82 549,70 545,62 Z"/>
+        <!-- Back middle/lower -->
+        <path d="M521,90 C526,100 531,114 535,132 C537,140 539,146 541,150
+                 L545,152 L549,150 C551,146 553,140 555,132 C559,114 564,100 569,90
+                 C561,88 553,85 545,83 C537,85 529,88 521,90 Z"/>
+      </g>
+
+      <!-- DELTOIDI: shoulder caps front + back -->
+      <g data-muscle="deltoidi" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Front L -->
+        <path d="M134,83 C125,87 119,96 118,108 C117,118 120,126 126,130
+                 C132,128 137,122 140,114 C143,104 142,92 138,86 Z"/>
+        <!-- Front R -->
+        <path d="M216,83 C225,87 231,96 232,108 C233,118 230,126 224,130
+                 C218,128 213,122 210,114 C207,104 208,92 212,86 Z"/>
+        <!-- Back L -->
+        <path d="M518,80 C508,84 501,94 499,106 C498,116 501,124 507,128
+                 C513,126 518,120 521,112 C524,102 523,90 519,84 Z"/>
+        <!-- Back R -->
+        <path d="M572,80 C582,84 589,94 591,106 C592,116 589,124 583,128
+                 C577,126 572,120 569,112 C566,102 567,90 571,84 Z"/>
+      </g>
+
+      <!-- PETTORALI: front only, fan shape -->
+      <g data-muscle="pettorali" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left pec -->
+        <path d="M174,86 C168,88 156,92 146,98 C140,104 138,112 140,120
+                 C142,126 148,132 156,134 C164,136 170,134 174,130 L174,86 Z"/>
+        <!-- Right pec -->
+        <path d="M176,86 C182,88 194,92 204,98 C210,104 212,112 210,120
+                 C208,126 202,132 194,134 C186,136 180,134 176,130 L176,86 Z"/>
+      </g>
+
+      <!-- BICIPITI: front upper arm -->
+      <g data-muscle="bicipiti" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left -->
+        <path d="M126,130 C122,138 118,150 116,164 C114,176 116,186 120,190
+                 C124,192 130,190 134,186 C137,178 139,164 140,148
+                 C140,138 138,132 132,128 Z"/>
+        <!-- Right -->
+        <path d="M224,130 C228,138 232,150 234,164 C236,176 234,186 230,190
+                 C226,192 220,190 216,186 C213,178 211,164 210,148
+                 C210,138 212,132 218,128 Z"/>
+      </g>
+
+      <!-- TRICIPITI: back upper arm -->
+      <g data-muscle="tricipiti" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left -->
+        <path d="M507,128 C503,136 499,148 497,162 C495,174 497,184 501,188
+                 C505,190 511,188 515,184 C518,176 520,162 521,146
+                 C521,136 519,130 513,127 Z"/>
+        <!-- Right -->
+        <path d="M583,128 C587,136 591,148 593,162 C595,174 593,184 589,188
+                 C585,190 579,188 575,184 C572,176 570,162 569,146
+                 C569,136 571,130 577,127 Z"/>
+      </g>
+
+      <!-- AVAMBRACCI: both views -->
+      <g data-muscle="avambracci" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Front L -->
+        <path d="M120,190 C116,204 112,222 109,242 C108,250 108,256 111,258
+                 C114,260 118,256 120,248 C124,230 127,212 130,194
+                 C128,190 124,188 120,190 Z"/>
+        <!-- Front R -->
+        <path d="M230,190 C234,204 238,222 241,242 C242,250 242,256 239,258
+                 C236,260 232,256 230,248 C226,230 223,212 220,194
+                 C222,190 226,188 230,190 Z"/>
+        <!-- Back L -->
+        <path d="M501,188 C497,202 493,220 490,240 C489,248 489,254 492,256
+                 C495,258 499,254 501,246 C505,228 508,210 511,192
+                 C509,188 505,186 501,188 Z"/>
+        <!-- Back R -->
+        <path d="M589,188 C593,202 597,220 600,240 C601,248 601,254 598,256
+                 C595,258 591,254 589,246 C585,228 582,210 579,192
+                 C581,188 585,186 589,188 Z"/>
+      </g>
+
+      <!-- OBLIQUI: front torso sides -->
+      <g data-muscle="obliqui" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left -->
+        <path d="M148,126 C144,140 142,158 144,176 C146,190 150,200 154,208
+                 C158,204 160,192 162,178 C164,160 164,142 162,132
+                 C158,128 152,126 148,126 Z"/>
+        <!-- Right -->
+        <path d="M202,126 C206,140 208,158 206,176 C204,190 200,200 196,208
+                 C192,204 190,192 188,178 C186,160 186,142 188,132
+                 C192,128 198,126 202,126 Z"/>
+      </g>
+
+      <!-- ADDOMINALI: front center -->
+      <g data-muscle="addominali" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <path d="M164,132 C162,148 162,168 164,186 C166,196 170,204 175,210
+                 C180,204 184,196 186,186 C188,168 188,148 186,132
+                 C182,136 168,136 164,132 Z"/>
+      </g>
+
+      <!-- DORSALI: back, V-shape lats -->
+      <g data-muscle="dorsali" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left lat -->
+        <path d="M521,112 C518,122 516,134 518,148 C519,158 522,168 526,176
+                 C530,182 534,186 538,188 C540,182 540,172 539,160
+                 C538,144 536,128 533,116 C529,112 525,110 521,112 Z"/>
+        <!-- Right lat -->
+        <path d="M569,112 C572,122 574,134 572,148 C571,158 568,168 564,176
+                 C560,182 556,186 552,188 C550,182 550,172 551,160
+                 C552,144 554,128 557,116 C561,112 565,110 569,112 Z"/>
+      </g>
+
+      <!-- LOMBARI: lower back erector spinae -->
+      <g data-muscle="lombari" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left column -->
+        <path d="M536,152 C534,162 533,174 533,186 C533,194 534,200 536,204
+                 C538,204 540,200 541,192 C542,180 542,166 541,154 C540,152 538,150 536,152 Z"/>
+        <!-- Right column -->
+        <path d="M554,152 C556,162 557,174 557,186 C557,194 556,200 554,204
+                 C552,204 550,200 549,192 C548,180 548,166 549,154 C550,152 552,150 554,152 Z"/>
+      </g>
+
+      <!-- GLUTEI: back, rounded -->
+      <g data-muscle="glutei" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left glute -->
+        <path d="M520,200 C514,204 510,212 512,222 C514,232 520,238 530,240
+                 C538,240 542,234 544,226 C545,218 543,210 540,204
+                 C534,198 526,198 520,200 Z"/>
+        <!-- Right glute -->
+        <path d="M570,200 C576,204 580,212 578,222 C576,232 570,238 560,240
+                 C552,240 548,234 546,226 C545,218 547,210 550,204
+                 C556,198 564,198 570,200 Z"/>
+      </g>
+
+      <!-- QUADRICIPITI: front thigh -->
+      <g data-muscle="quadricipiti" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left quad -->
+        <path d="M154,210 C148,226 144,250 144,278 C144,300 148,316 152,326
+                 C156,332 162,334 166,330 C170,322 172,306 174,284
+                 C175,262 175,238 174,218 C168,218 160,214 154,210 Z"/>
+        <!-- Right quad -->
+        <path d="M196,210 C202,226 206,250 206,278 C206,300 202,316 198,326
+                 C194,332 188,334 184,330 C180,322 178,306 176,284
+                 C175,262 175,238 176,218 C182,218 190,214 196,210 Z"/>
+      </g>
+
+      <!-- ADDUTTORI: inner thigh front -->
+      <g data-muscle="adduttori" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left -->
+        <path d="M174,218 C176,226 177,238 178,254 C178,270 177,286 175,300
+                 C173,308 170,314 168,318 C166,312 166,302 166,290
+                 C166,268 168,244 170,228 C171,222 172,220 174,218 Z"/>
+        <!-- Right -->
+        <path d="M176,218 C174,226 173,238 172,254 C172,270 173,286 175,300
+                 C177,308 180,314 182,318 C184,312 184,302 184,290
+                 C184,268 182,244 180,228 C179,222 178,220 176,218 Z"/>
+      </g>
+
+      <!-- FEMORALI: back thigh (hamstrings) -->
+      <g data-muscle="femorali" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Left -->
+        <path d="M524,238 C518,254 516,276 518,300 C520,314 524,324 528,330
+                 C532,332 536,330 538,326 C542,314 544,296 544,274
+                 C544,254 542,242 540,236 C534,234 528,236 524,238 Z"/>
+        <!-- Right -->
+        <path d="M566,238 C572,254 574,276 572,300 C570,314 566,324 562,330
+                 C558,332 554,330 552,326 C548,314 546,296 546,274
+                 C546,254 548,242 550,236 C556,234 562,236 566,238 Z"/>
+      </g>
+
+      <!-- POLPACCI: front (tibialis) + back (gastrocnemius) -->
+      <g data-muscle="polpacci" fill="#b6bdc7" stroke="#6b7a8d" stroke-width="0.8" stroke-linejoin="round">
+        <!-- Front L -->
+        <path d="M153,338 C150,354 149,374 151,392 C153,402 156,410 160,414
+                 C163,412 165,406 166,396 C168,378 168,358 166,342
+                 C163,336 157,336 153,338 Z"/>
+        <!-- Front R -->
+        <path d="M197,338 C200,354 201,374 199,392 C197,402 194,410 190,414
+                 C187,412 185,406 184,396 C182,378 182,358 184,342
+                 C187,336 193,336 197,338 Z"/>
+        <!-- Back L: gastrocnemius medial head -->
+        <path d="M523,338 C519,348 517,362 518,378 C519,390 522,400 526,408
+                 C529,410 532,408 534,400 C537,388 538,372 537,358
+                 C536,348 534,340 530,336 C527,335 524,336 523,338 Z"/>
+        <!-- Back L: gastrocnemius lateral head -->
+        <path d="M530,336 C528,346 527,358 528,372 C529,382 531,390 534,396
+                 C536,398 538,396 539,390 C541,380 541,366 540,352
+                 C539,344 537,338 535,336 C533,335 531,335 530,336 Z"/>
+        <!-- Back R: gastrocnemius medial head -->
+        <path d="M567,338 C571,348 573,362 572,378 C571,390 568,400 564,408
+                 C561,410 558,408 556,400 C553,388 552,372 553,358
+                 C554,348 556,340 560,336 C563,335 566,336 567,338 Z"/>
+        <!-- Back R: gastrocnemius lateral head -->
+        <path d="M560,336 C562,346 563,358 562,372 C561,382 559,390 556,396
+                 C554,398 552,396 551,390 C549,380 549,366 550,352
+                 C551,344 553,338 555,336 C557,335 559,335 560,336 Z"/>
+      </g>
+
+      <!-- ===== ANATOMICAL DETAIL LINES ===== -->
+      <g fill="none" stroke="#5a6677" stroke-width="0.5" opacity="0.45" stroke-linecap="round">
+        <!-- FRONT: linea alba (ab center line) -->
+        <line x1="175" y1="132" x2="175" y2="210"/>
+        <!-- FRONT: ab segments (tendinous intersections) -->
+        <path d="M165,148 Q175,152 185,148"/>
+        <path d="M164,164 Q175,168 186,164"/>
+        <path d="M165,180 Q175,184 185,180"/>
+        <path d="M166,196 Q175,200 184,196"/>
+        <!-- FRONT: pec medial separation -->
+        <line x1="175" y1="88" x2="175" y2="130"/>
+        <!-- FRONT: pec lower edge curvature -->
+        <path d="M146,126 C156,134 168,136 174,132"/>
+        <path d="M204,126 C194,134 182,136 176,132"/>
+        <!-- FRONT: deltoid-bicep separation -->
+        <path d="M128,128 C130,126 134,128 136,130"/>
+        <path d="M222,128 C220,126 216,128 214,130"/>
+        <!-- FRONT: bicep belly line -->
+        <path d="M122,148 C126,156 130,162 132,170"/>
+        <path d="M228,148 C224,156 220,162 218,170"/>
+        <!-- FRONT: forearm muscle separation -->
+        <path d="M118,200 C120,216 122,232 124,246"/>
+        <path d="M232,200 C230,216 228,232 226,246"/>
+        <!-- FRONT: oblique fiber direction -->
+        <path d="M148,140 L158,160"/><path d="M146,156 L154,176"/>
+        <path d="M202,140 L192,160"/><path d="M204,156 L196,176"/>
+        <!-- FRONT: quad heads separation (vastus lateralis / rectus femoris) -->
+        <path d="M150,230 C152,260 154,290 156,316"/>
+        <path d="M200,230 C198,260 196,290 194,316"/>
+        <!-- FRONT: quad medialis teardrop -->
+        <path d="M168,300 C166,310 164,318 162,326"/>
+        <path d="M182,300 C184,310 186,318 188,326"/>
+        <!-- FRONT: adductor separation -->
+        <path d="M170,226 C172,250 174,280 174,306"/>
+        <path d="M180,226 C178,250 176,280 176,306"/>
+        <!-- FRONT: tibialis line -->
+        <path d="M156,346 C158,366 160,386 161,406"/>
+        <path d="M194,346 C192,366 190,386 189,406"/>
+
+        <!-- BACK: spine line -->
+        <line x1="545" y1="68" x2="545" y2="200"/>
+        <!-- BACK: trap fiber directions -->
+        <path d="M528,82 L536,94"/><path d="M562,82 L554,94"/>
+        <path d="M524,96 L534,100"/><path d="M566,96 L556,100"/>
+        <path d="M530,110 L538,120"/><path d="M560,110 L552,120"/>
+        <!-- BACK: lat fiber direction -->
+        <path d="M524,122 L534,146"/><path d="M532,130 L538,152"/>
+        <path d="M566,122 L556,146"/><path d="M558,130 L552,152"/>
+        <!-- BACK: erector spinae lines -->
+        <path d="M537,156 C537,170 537,184 537,198"/>
+        <path d="M553,156 C553,170 553,184 553,198"/>
+        <!-- BACK: glute fiber direction -->
+        <path d="M520,210 C526,218 534,224 540,226"/>
+        <path d="M570,210 C564,218 556,224 550,226"/>
+        <!-- BACK: glute separation -->
+        <path d="M545,204 C545,218 545,232 545,240"/>
+        <!-- BACK: tricep horseshoe -->
+        <path d="M506,140 C508,156 510,170 512,180"/>
+        <path d="M584,140 C582,156 580,170 578,180"/>
+        <!-- BACK: hamstring medial/lateral separation -->
+        <path d="M532,248 C534,274 536,300 536,320"/>
+        <path d="M558,248 C556,274 554,300 554,320"/>
+        <!-- BACK: calf heads separation -->
+        <path d="M530,340 C530,360 530,380 532,396"/>
+        <path d="M560,340 C560,360 560,380 558,396"/>
+      </g>
+
+      <!-- ===== MUSCLE FIBER STRIATIONS (subtle texture) ===== -->
+      <g fill="none" stroke="#ffffff" stroke-width="0.3" opacity="0.06" stroke-linecap="round">
+        <!-- Pec L fibers (fan from sternum to shoulder) -->
+        <path d="M174,92 C164,96 152,104 144,114"/>
+        <path d="M174,98 C166,102 156,110 148,120"/>
+        <path d="M174,106 C168,110 160,118 154,128"/>
+        <!-- Pec R fibers -->
+        <path d="M176,92 C186,96 198,104 206,114"/>
+        <path d="M176,98 C184,102 194,110 202,120"/>
+        <path d="M176,106 C182,110 190,118 196,128"/>
+        <!-- Back trap fibers upper (ascending) -->
+        <path d="M536,66 C532,72 524,78 518,82"/>
+        <path d="M554,66 C558,72 566,78 572,82"/>
+        <!-- Back trap fibers lower (descending) -->
+        <path d="M540,100 C538,112 536,126 535,138"/>
+        <path d="M550,100 C552,112 554,126 555,138"/>
+        <!-- Lat fibers -->
+        <path d="M526,120 C530,136 536,154 540,170"/>
+        <path d="M564,120 C560,136 554,154 550,170"/>
+        <!-- Quad fibers (vertical) -->
+        <path d="M152,228 C152,258 154,288 156,316"/>
+        <path d="M160,224 C162,254 166,284 168,314"/>
+        <path d="M198,228 C198,258 196,288 194,316"/>
+        <path d="M190,224 C188,254 184,284 182,314"/>
+        <!-- Glute fibers -->
+        <path d="M522,206 C528,216 536,224 542,228"/>
+        <path d="M516,214 C524,222 532,228 538,232"/>
+        <path d="M568,206 C562,216 554,224 548,228"/>
+        <path d="M574,214 C566,222 558,228 552,232"/>
+        <!-- Hamstring fibers -->
+        <path d="M526,246 C528,270 530,296 530,318"/>
+        <path d="M536,242 C538,266 540,292 540,316"/>
+        <path d="M564,246 C562,270 560,296 560,318"/>
+        <path d="M554,242 C552,266 550,292 550,316"/>
+      </g>
+
+      <!-- ===== LABELS & LEGEND ===== -->
+      <text x="175" y="445" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Vista anteriore</text>
+      <text x="545" y="445" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Vista posteriore</text>
+      <rect x="160" y="456" width="12" height="12" rx="3" fill="#E24B4A"/>
+      <text x="178" y="466" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Primari</text>
+      <rect x="260" y="456" width="12" height="12" rx="3" fill="#EF9F27"/>
+      <text x="278" y="466" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Secondari</text>
+      <rect x="400" y="456" width="12" height="12" rx="3" fill="#b6bdc7"/>
+      <text x="418" y="466" fill="#94a3b8" font-size="11" font-family="system-ui,sans-serif">Non coinvolti</text>
+    </svg>
+    <div id="s_muscle_caption" class="text-secondary mt-1" style="font-size:.72rem"></div>
+  </div>
+</div>
+<script>
+(function () {
+  if (window.__muscleMapInit) return;
+  window.__muscleMapInit = true;
+  var C = { p:['#E24B4A','#a83636'], s:['#EF9F27','#b07414'], n:['#b6bdc7','#6b7a8d'] };
+  window.paintMuscles = function (active) {
+    var wrap = document.getElementById('s_muscle_map'); if (!wrap) return;
+    var pri = new Set((active && active.primari) || []);
+    var sec = new Set((active && active.secondari) || []);
+    wrap.querySelectorAll('[data-muscle]').forEach(function (g) {
+      var m = g.dataset.muscle;
+      var c = pri.has(m) ? C.p : sec.has(m) ? C.s : C.n;
+      g.setAttribute('fill', c[0]); g.setAttribute('stroke', c[1]);
+    });
+    var cap = document.getElementById('s_muscle_caption'); if (!cap) return;
+    var it = function (a) { return a.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', '); };
+    var parts = [];
+    if (pri.size) parts.push('<span style="color:#f87171">Primari:</span> ' + it([...pri]));
+    if (sec.size) parts.push('<span style="color:#fbbf24">Secondari:</span> ' + it([...sec]));
+    cap.innerHTML = parts.length ? parts.join(' &nbsp;&middot;&nbsp; ') : 'Muscoli non ancora indicati per questa sessione.';
+  };
+  {% if _editable %}
+  var musState = {};
+  window.musGroups = function () {
+    var primari = [], secondari = [];
+    for (var m in musState) { (musState[m] === 'p' ? primari : secondari).push(m); }
+    return { primari: primari, secondari: secondari };
+  };
+  function musSync() {
+    var g = window.musGroups();
+    window.paintMuscles(g);
+    var inp = document.getElementById('s_muscle_input');
+    if (inp) inp.value = JSON.stringify(g);
+  }
+  window.initMuscles = function (active) {
+    musState = {};
+    ((active && active.primari) || []).forEach(function (m) { musState[m] = 'p'; });
+    ((active && active.secondari) || []).forEach(function (m) { if (!musState[m]) musState[m] = 's'; });
+    musSync();
+  };
+  var map = document.getElementById('s_muscle_map');
+  if (map) map.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-muscle]'); if (!g) return;
+    var m = g.dataset.muscle, cur = musState[m];
+    if (cur === 'p') musState[m] = 's';
+    else if (cur === 's') delete musState[m];
+    else musState[m] = 'p';
+    musSync();
+  });
+  {% endif %}
+})();
+</script>

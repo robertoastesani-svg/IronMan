@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Statistiche – IronMan{% endblock %}
+{% block page_title %}Statistiche cumulative{% endblock %}
+
+{% block styles %}
+<style>
+.stat-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1.25rem; }
+.stat-num  { font-size:1.8rem;font-weight:700;line-height:1; }
+.pr-row    { background:#1e293b;border-radius:8px;border:1px solid rgba(255,255,255,.06);padding:.75rem 1rem; }
+.sport-icon-RUN      { color:#10b981; }
+.sport-icon-BIKE     { color:#3b82f6; }
+.sport-icon-SWIM     { color:#06b6d4; }
+.sport-icon-STRENGTH { color:#f59e0b; }
+.sport-icon-OTHER    { color:#6b7280; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Streak + totale ─────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card text-center">
+      <div class="text-secondary small mb-1"><i class="bi bi-activity me-1"></i>Attività totali</div>
+      <div class="stat-num text-white">{{ total_activities }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card text-center">
+      <div class="text-secondary small mb-1"><i class="bi bi-fire me-1"></i>Streak attuale</div>
+      <div class="stat-num" style="color:#f59e0b">{{ streak_current }}</div>
+      <div class="text-secondary" style="font-size:.72rem">giorni consecutivi</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card text-center">
+      <div class="text-secondary small mb-1"><i class="bi bi-trophy me-1"></i>Streak record</div>
+      <div class="stat-num" style="color:#a78bfa">{{ streak_best }}</div>
+      <div class="text-secondary" style="font-size:.72rem">giorni consecutivi</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card text-center">
+      <div class="text-secondary small mb-1"><i class="bi bi-graph-up me-1"></i">TSS totale</div>
+      <div class="stat-num text-white">
+        {% set total_tss = namespace(v=0) %}
+        {% for sp, t in sport_totals.items() %}{% set total_tss.v = total_tss.v + t.tss %}{% endfor %}
+        {{ total_tss.v | round | int }}
+      </div>
+      <div class="text-secondary" style="font-size:.72rem">tutti gli sport</div>
+    </div>
+  </div>
+</div>
+
+{# ── Totali per sport ────────────────────────────────────────────────────── #}
+{% set sport_icons = {'RUN':'bi-person-running','BIKE':'bi-bicycle','SWIM':'bi-water','STRENGTH':'bi-lightning-charge','BRICK':'bi-layers','OTHER':'bi-three-dots'} %}
+<div class="row g-3 mb-4">
+{% for sp, t in sport_totals.items() %}
+<div class="col-sm-6 col-lg-4">
+  <div class="stat-card">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <i class="bi {{ sport_icons.get(sp,'bi-activity') }} sport-icon-{{ sp }}" style="font-size:1.3rem"></i>
+      <span class="fw-bold text-white">{{ sp }}</span>
+      <span class="badge bg-secondary ms-auto">{{ t.count }} sessioni</span>
+    </div>
+    <div class="row g-2 text-center">
+      <div class="col-4">
+        <div class="text-secondary" style="font-size:.68rem">ORE</div>
+        <div class="fw-bold text-white">{{ '%d:%02d'|format(t.seconds // 3600, (t.seconds % 3600) // 60) }}</div>
+      </div>
+      <div class="col-4">
+        <div class="text-secondary" style="font-size:.68rem">KM</div>
+        <div class="fw-bold text-white">{{ '%.0f'|format(t.meters / 1000) }}</div>
+      </div>
+      <div class="col-4">
+        <div class="text-secondary" style="font-size:.68rem">TSS</div>
+        <div class="fw-bold text-white">{{ t.tss | round | int }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="col-12 text-center text-secondary py-5">Nessuna attività registrata.</div>
+{% endfor %}
+</div>
+
+{# ── Record personali ───────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="card border-0" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+      <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+        <strong class="text-white"><i class="bi bi-trophy-fill text-warning me-2"></i>Record personali</strong>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          {% if prs.max_tss %}
+          <div class="col-md-4">
+            <div class="pr-row">
+              <div class="text-secondary small">TSS sessione record</div>
+              <div class="fw-bold text-white" style="font-size:1.1rem">{{ prs.max_tss.tss | round | int }} TSS</div>
+              <div class="text-secondary" style="font-size:.75rem">{{ prs.max_tss.title }} · {{ prs.max_tss.date.strftime('%d/%m/%Y') }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if prs.max_run_km %}
+          <div class="col-md-4">
+            <div class="pr-row">
+              <div class="text-secondary small"><i class="bi bi-person-running sport-icon-RUN me-1"></i>Corsa più lunga</div>
+              <div class="fw-bold" style="color:#10b981;font-size:1.1rem">{{ '%.1f'|format(prs.max_run_km.km) }} km</div>
+              <div class="text-secondary" style="font-size:.75rem">{{ prs.max_run_km.title }} · {{ prs.max_run_km.date.strftime('%d/%m/%Y') }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if prs.max_bike_km %}
+          <div class="col-md-4">
+            <div class="pr-row">
+              <div class="text-secondary small"><i class="bi bi-bicycle sport-icon-BIKE me-1"></i>Uscita bici più lunga</div>
+              <div class="fw-bold" style="color:#3b82f6;font-size:1.1rem">{{ '%.1f'|format(prs.max_bike_km.km) }} km</div>
+              <div class="text-secondary" style="font-size:.75rem">{{ prs.max_bike_km.title }} · {{ prs.max_bike_km.date.strftime('%d/%m/%Y') }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if prs.best_run_pace %}
+          <div class="col-md-4">
+            <div class="pr-row">
+              <div class="text-secondary small"><i class="bi bi-speedometer sport-icon-RUN me-1"></i>Passo migliore</div>
+              <div class="fw-bold" style="color:#10b981;font-size:1.1rem">{{ prs.best_run_pace.label }}</div>
+              <div class="text-secondary" style="font-size:.75rem">{{ prs.best_run_pace.title }} · {{ prs.best_run_pace.date.strftime('%d/%m/%Y') }}</div>
+            </div>
+          </div>
+          {% endif %}
+          {% if prs.max_swim_km %}
+          <div class="col-md-4">
+            <div class="pr-row">
+              <div class="text-secondary small"><i class="bi bi-water sport-icon-SWIM me-1"></i>Nuotata più lunga</div>
+              <div class="fw-bold" style="color:#06b6d4;font-size:1.1rem">{{ '%.1f'|format(prs.max_swim_km.km) }} km</div>
+              <div class="text-secondary" style="font-size:.75rem">{{ prs.max_swim_km.title }} · {{ prs.max_swim_km.date.strftime('%d/%m/%Y') }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% if not prs.max_tss and not prs.max_run_km and not prs.max_bike_km %}
+        <p class="text-secondary text-center my-3">Nessun dato disponibile. Aggiungi le prime attività.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── TSS mensile ─────────────────────────────────────────────────────────── #}
+<div class="card border-0 mb-4" style="background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07)">
+  <div class="card-header" style="background:transparent;border-bottom:1px solid rgba(255,255,255,.06)">
+    <strong class="text-white">TSS mensile per sport</strong>
+    <span class="text-secondary ms-2 small">ultimi 12 mesi</span>
+  </div>
+  <div class="card-body p-0">
+    <div id="monthly-chart" style="height:280px"></div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+Plotly.newPlot('monthly-chart', {{ monthly_chart_json | safe }}.data, {{ monthly_chart_json | safe }}.layout, {responsive: true, displayModeBar: false});
+</script>
+{% endblock %}

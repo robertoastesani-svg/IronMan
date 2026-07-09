@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Ricette – IronMan Training Manager{% endblock %}
+{% block page_title %}Ricette{% endblock %}
+
+{% block top_actions %}
+<a href="/nutrition/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Registro pasti
+</a>
+<button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#recipeModal">
+  <i class="bi bi-plus-lg me-1"></i>Nuova ricetta
+</button>
+{% endblock %}
+
+{% block styles %}
+<style>
+.n-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.inp { background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff; }
+.inp:focus { background:#0f172a;border-color:#8b5cf6;color:#fff;box-shadow:0 0 0 2px rgba(139,92,246,.25); }
+.recipe-card { transition:border-color .15s; }
+.recipe-card:hover { border-color:rgba(139,92,246,.4); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% if recipes %}
+<div class="row g-3">
+  {% for r in recipes %}
+  {% set ps = r.per_serving() %}
+  <div class="col-md-6 col-lg-4">
+    <div class="n-card recipe-card h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start">
+        <a href="/nutrition/recipes/{{ r.id }}" class="text-decoration-none">
+          <div class="text-white fw-semibold">📖 {{ r.name }}</div>
+        </a>
+        <form method="post" action="/nutrition/recipes/{{ r.id }}/delete" class="mb-0"
+              onsubmit="return confirm('Eliminare la ricetta {{ r.name }}?')">
+          <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button>
+        </form>
+      </div>
+      {% if r.description %}
+      <div class="text-secondary mt-1" style="font-size:.75rem">{{ r.description[:100] }}</div>
+      {% endif %}
+      <div class="text-secondary mt-2" style="font-size:.72rem">
+        {{ r.items | length }} ingredienti · {{ r.servings | round(1) }} porzioni
+      </div>
+      <div class="d-flex gap-3 mt-auto pt-3" style="font-size:.78rem">
+        <span class="text-white fw-semibold">{{ ps.kcal | int }} kcal</span>
+        <span style="color:#ef4444">P {{ ps.protein_g }}</span>
+        <span style="color:#f59e0b">C {{ ps.carbs_g }}</span>
+        <span style="color:#8b5cf6">G {{ ps.fat_g }}</span>
+        <span class="text-secondary ms-auto" style="font-size:.65rem">per porzione</span>
+      </div>
+      <a href="/nutrition/recipes/{{ r.id }}" class="btn btn-sm btn-outline-primary mt-2">
+        <i class="bi bi-pencil me-1"></i>Apri
+      </a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="n-card text-center py-5">
+  <div style="font-size:2rem">📖</div>
+  <div class="text-secondary mt-2" style="font-size:.85rem">
+    Nessuna ricetta. Componi i tuoi piatti dagli alimenti del catalogo:<br>
+    i macros vengono calcolati automaticamente per porzione.
+  </div>
+  <button class="btn btn-sm btn-primary mt-3" data-bs-toggle="modal" data-bs-target="#recipeModal">
+    <i class="bi bi-plus-lg me-1"></i>Nuova ricetta
+  </button>
+</div>
+{% endif %}
+
+{# ── Modal nuova ricetta ────────────────────────────────────────────────────── #}
+<div class="modal fade" id="recipeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,.1)">
+      <form method="post" action="/nutrition/recipes/save">
+        <div class="modal-header" style="border-color:rgba(255,255,255,.08)">
+          <h6 class="modal-title text-white">Nuova ricetta</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label text-secondary small">Nome *</label>
+            <input type="text" name="name" class="form-control form-control-sm inp" required
+                   placeholder="es. Pasta pollo e zucchine">
+          </div>
+          <div class="mb-2">
+            <label class="form-label text-secondary small">Descrizione</label>
+            <textarea name="description" rows="2" class="form-control form-control-sm inp"
+                      placeholder="Preparazione, note…"></textarea>
+          </div>
+          <div>
+            <label class="form-label text-secondary small">Porzioni *</label>
+            <input type="number" name="servings" class="form-control form-control-sm inp"
+                   value="1" step="0.5" min="0.5" required style="max-width:120px">
+            <div class="form-text" style="font-size:.68rem">
+              In quante porzioni dividi il totale degli ingredienti.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="border-color:rgba(255,255,255,.08)">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="submit" class="btn btn-sm btn-primary">Crea e aggiungi ingredienti</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

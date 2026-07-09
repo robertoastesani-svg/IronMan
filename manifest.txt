@@ -1,0 +1,201 @@
+================================================================================
+  MANIFEST – Ecosistema di Allenamento Personale
+  Roberto Astesani | Aggiornato: 2026-06-26
+================================================================================
+
+PANORAMICA
+──────────
+Due applicazioni complementari che condividono i dati e si integrano:
+
+  ┌──────────────────────────────────────┐    ┌────────────────────────────────┐
+  │  IRONMAN Training Manager            │    │  FITMANAGER                    │
+  │  Python FastAPI · porta 8000         │◄──►│  Node.js + React · porta 3001  │
+  │  Endurance: corsa, bici, nuoto       │    │  Forza, body composition,      │
+  │  PMC: TSS / CTL / ATL / TSB         │    │  esercizi video, workout        │
+  └──────────────────────────────────────┘    └────────────────────────────────┘
+           ▲                                            ▲
+           └──────────── SQLite condiviso ──────────────┘
+              ironman.db (Py/aiosqlite)
+              fitness.db  (Node/better-sqlite3)
+
+PORTE
+──────
+  8000  IronMan  (FastAPI / Uvicorn)
+  3001  Fitness  Backend (Express)
+  5173  Fitness  Frontend (Vite dev)
+
+AVVIO RAPIDO (entrambe le app)
+──────────────────────────────
+  Doppio click su:
+    C:\Users\rober\OneDrive\Desktop\experiments\IronMan\start_all.bat
+
+  Oppure manualmente:
+    # Terminale 1 – IronMan
+    cd C:\Users\rober\OneDrive\Desktop\experiments\IronMan
+    uvicorn main:app --reload --port 8000
+
+    # Terminale 2 – Fitness Backend
+    cd C:\Users\rober\OneDrive\Desktop\experiments\Fitness\server
+    node index.js
+
+    # Terminale 3 – Fitness Frontend
+    cd C:\Users\rober\OneDrive\Desktop\experiments\Fitness\client
+    npm run dev
+
+PRIMO AVVIO IRONMAN
+────────────────────
+  1. Apri http://localhost:8000
+  2. Compila il wizard di setup: username, email, parametri fisiologici
+     ● FCmax, FC riposo, LTHR   → abilitano TSS basato su frequenza cardiaca
+     ● FTP (watt)               → abilita TSS ciclismo (metodo Coggan)
+     ● Passo soglia (M:SS/km)   → abilita rTSS corsa
+     ● Data e nome gara obiettivo
+  3. Collega l'ID Fitness (persona_id): vai su /users/profile e inserisci
+     l'UUID della persona in FitManager per abilitare la sincronizzazione
+
+IMPORT ATTIVITÀ
+────────────────
+  A) CSV Garmin Connect (consigliato per storico)
+     - Garmin Connect → Attività → Esporta CSV
+     - IronMan → Import CSV Garmin → carica il file
+     - TSS calcolato automaticamente per ogni attività
+
+  B) Inserimento manuale
+     - IronMan → Nuova attività
+     - Campi dinamici in base al tipo (run/bike/swim/strength)
+
+  C) Sincronizzazione Fitness → IronMan
+     - IronMan → Corpo & Forza → Sincronizza workout
+     - Importa i workout completati di FitManager come attività STRENGTH
+       con TSS stimato (50 TSS/ora standard)
+
+STRUTTURA FILE – IRONMAN
+─────────────────────────
+  main.py                          Entry point FastAPI
+  requirements.txt                 Dipendenze Python
+  .env                             Configurazione (porta, DB path, ecc.)
+  ironman.db                       Database SQLite (creato al primo avvio)
+  app/
+    config.py                      Settings (legge da .env)
+    database.py                    Engine async SQLAlchemy
+    models/
+      enums.py                     Enumerazioni condivise
+      user.py                      Atleta + parametri fisiologici
+      activity.py                  Sessione di allenamento + TSS/IF/NP
+    schemas/
+      user.py                      Pydantic request/response
+      activity.py                  Pydantic request/response
+    services/
+      sports_science.py            TSS (TRIMP/Coggan/rTSS), PMC, CTL/ATL/TSB
+      csv_ingestion.py             Parser CSV Garmin Connect
+      fitness_sync.py              Bridge verso Fitness DB (peso, workout)
+    routers/
+      deps.py                      get_current_user (→ JWT fase 3)
+      dashboard.py                 GET / + GET /api/pmc-data
+      activities.py                CRUD + upload CSV + inserimento manuale
+      users.py                     Profilo atleta + wizard setup
+      fitness_bridge.py            GET /fitness/ + POST /fitness/sync
+    templates/
+      base.html                    Layout Bootstrap 5 + sidebar
+      dashboard.html               PMC chart + KPI cards + ultime attività
+      activities/list.html         DataTable attività
+      activities/upload.html       Upload CSV Garmin
+      activities/form.html         Inserimento manuale
+      users/setup.html             Wizard primo avvio
+      users/profile.html           Parametri fisiologici + goal
+      fitness/overview.html        Peso corporeo + workout palestra
+    static/
+      css/custom.css               Stili DataTables + Plotly dark
+      js/pmc_chart.js              Performance Management Chart (Plotly)
+
+STRUTTURA FILE – FITNESS
+─────────────────────────
+  start.bat                        Avvio rapido (backend + frontend)
+  data/
+    fitness.db                     Database SQLite
+    exercises/                     Video esercizi (.mp4) + thumbnails
+    workouts/                      Video workout renderizzati
+  server/
+    index.js                       Express app (porta 3001)
+    db.js                          Schema SQLite + migrations
+    routes/
+      persone.js                   CRUD atleti/clienti
+      esercizi.js                  CRUD esercizi + upload video
+      workout.js                   CRUD workout + render video ffmpeg
+      misurazioni.js               Misurazioni antropometriche
+  client/
+    src/
+      App.jsx                      Tab: Anagrafica / Esercizi / Workout / Progressi
+      api.js                       Axios client verso localhost:3001
+      components/
+        Anagrafica/                Gestione persone
+        Esercizi/                  Libreria esercizi con video
+        Workout/                   Costruttore workout
+        Progressi/                 Grafici peso e misure
+
+FORMULE SPORTS SCIENCE (IronMan)
+──────────────────────────────────
+  TSS HR (TRIMP Banister normalizzato):
+    ΔHR = (FC_avg − FC_rip) / (LTHR − FC_rip)
+    TRIMP = durata_min × ΔHR × k × e^(b×ΔHR)
+    k=0.64 / b=1.92 (uomini)   k=0.86 / b=1.67 (donne)
+    TSS = (TRIMP / TRIMP_ref_60min) × 100
+
+  TSS Ciclismo (Coggan):
+    IF  = NP / FTP
+    TSS = (durata_s × NP × IF) / (FTP × 3600) × 100
+
+  rTSS Corsa (pace-based):
+    IF  = passo_soglia / passo_medio
+    TSS = (durata_s × IF²) / 3600 × 100
+
+  CTL (Fitness, 42gg):  CTL += (TSS − CTL) × (1 − e^(−1/42))
+  ATL (Fatica, 7gg):    ATL += (TSS − ATL) × (1 − e^(−1/7))
+  TSB (Forma):           TSB  = CTL_ieri − ATL_ieri
+
+  Forma ottimale per gara: TSB tra +5 e +25
+
+DATABASE IRONMAN (tabelle principali)
+──────────────────────────────────────
+  users           – atleta + parametri fisiologici + goal gara
+  activities      – sessioni (run/bike/swim/strength) + TSS/IF/NP
+
+DATABASE FITNESS (tabelle principali)
+──────────────────────────────────────
+  persone         – anagrafica + composizione corporea + macros
+  esercizi        – libreria esercizi con video
+  workout         – sessioni composta da esercizi + rendering video
+  workout_esercizi– esercizi × workout (ordine, serie, rip, durata)
+  misurazioni     – storico peso/composizione/misure antropometriche
+
+LINK INTEGRAZIONE
+──────────────────
+  L'utente IronMan ha il campo fitness_persona_id (UUID) che punta
+  alla riga corrispondente nella tabella persone di fitness.db.
+  Il servizio fitness_sync.py usa questo ID per:
+    - Leggere le misurazioni → grafico peso in IronMan
+    - Leggere i workout completati → attività STRENGTH in IronMan
+
+DIPENDENZE
+───────────
+  IronMan (Python 3.11+):
+    fastapi, uvicorn, sqlalchemy, aiosqlite, alembic
+    pandas, numpy, pydantic, jinja2, python-multipart
+    python-jose, passlib (→ fase 3 auth)
+
+  Fitness Backend (Node.js 18+):
+    express, better-sqlite3, multer, fluent-ffmpeg, ffmpeg-static, uuid
+
+  Fitness Frontend:
+    react, vite, @tanstack/react-query, lucide-react, axios
+
+ROADMAP
+────────
+  Fase 1 ✅  Foundation: modelli, DB, config, entry point
+  Fase 2 ✅  Router, servizi, templates, PMC chart, CSV import
+  Fase 3 🔲  JWT auth, multi-utente, ricalcolo TSS batch
+  Fase 4 🔲  Planning: TrainingBlock, workout pianificati, calendario
+  Fase 5 🔲  Integrazione Strava API (ActivitySource.STRAVA già nell'enum)
+  Fase 6 🔲  Mobile-friendly PWA, notifiche push allenamento
+
+================================================================================

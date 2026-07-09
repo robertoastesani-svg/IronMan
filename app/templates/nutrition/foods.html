@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Alimenti – IronMan Training Manager{% endblock %}
+{% block page_title %}Catalogo Alimenti{% endblock %}
+
+{% block top_actions %}
+<a href="/nutrition/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Registro pasti
+</a>
+<button class="btn btn-sm btn-primary" onclick="openFoodModal()">
+  <i class="bi bi-plus-lg me-1"></i>Nuovo alimento
+</button>
+{% endblock %}
+
+{% block styles %}
+<style>
+.n-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.inp { background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff; }
+.inp:focus { background:#0f172a;border-color:#8b5cf6;color:#fff;box-shadow:0 0 0 2px rgba(139,92,246,.25); }
+.food-table td, .food-table th { font-size:.78rem;vertical-align:middle; }
+.food-table th { color:#6b7280;font-weight:600;border-color:rgba(255,255,255,.06); }
+.food-table td { border-color:rgba(255,255,255,.04); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex gap-2 mb-3">
+  <form method="get" action="/nutrition/foods" class="d-flex gap-2">
+    <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm inp"
+           placeholder="Cerca alimento…" style="min-width:220px">
+    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </form>
+  <span class="text-secondary align-self-center" style="font-size:.8rem">{{ foods | length }} alimenti</span>
+</div>
+
+{% if foods %}
+<div class="n-card">
+  <div class="table-responsive">
+    <table class="table table-dark table-hover food-table mb-0" style="background:transparent">
+      <thead>
+        <tr>
+          <th>Alimento</th>
+          <th>Categoria</th>
+          <th class="text-end">kcal</th>
+          <th class="text-end">Prot.</th>
+          <th class="text-end">Carb.</th>
+          <th class="text-end">Zucch.</th>
+          <th class="text-end">Grassi</th>
+          <th class="text-end">Saturi</th>
+          <th class="text-end">Fibre</th>
+          <th class="text-end">Sale</th>
+          <th></th>
+        </tr>
+        <tr><th colspan="11" style="font-size:.62rem;font-weight:400;padding-top:0">valori per 100 g</th></tr>
+      </thead>
+      <tbody>
+        {% for f in foods %}
+        <tr>
+          <td>
+            <span class="text-white">{{ f.name }}</span>
+            {% if f.brand %}<span class="text-secondary" style="font-size:.68rem"> {{ f.brand }}</span>{% endif %}
+            {% if f.ai_estimated %}<span title="Valori stimati dall'AI">✨</span>{% endif %}
+          </td>
+          <td>{% for cid, clbl in categories %}{% if cid == f.category %}{{ clbl }}{% endif %}{% endfor %}</td>
+          <td class="text-end text-white">{{ f.kcal_100 | int }}</td>
+          <td class="text-end" style="color:#ef4444">{{ f.protein_100 | round(1) }}</td>
+          <td class="text-end" style="color:#f59e0b">{{ f.carbs_100 | round(1) }}</td>
+          <td class="text-end text-secondary">{{ f.sugars_100 | round(1) if f.sugars_100 is not none else '—' }}</td>
+          <td class="text-end" style="color:#8b5cf6">{{ f.fat_100 | round(1) }}</td>
+          <td class="text-end text-secondary">{{ f.sat_fat_100 | round(1) if f.sat_fat_100 is not none else '—' }}</td>
+          <td class="text-end text-secondary">{{ f.fiber_100 | round(1) if f.fiber_100 is not none else '—' }}</td>
+          <td class="text-end text-secondary">{{ f.salt_100 | round(2) if f.salt_100 is not none else '—' }}</td>
+          <td class="text-end" style="white-space:nowrap">
+            <button class="btn btn-sm btn-link text-info p-0 me-2" title="Modifica"
+                    onclick='openFoodModal({{ {
+                      "id": f.id, "name": f.name, "brand": f.brand or "", "category": f.category,
+                      "kcal_100": f.kcal_100, "protein_100": f.protein_100, "carbs_100": f.carbs_100,
+                      "sugars_100": f.sugars_100, "fat_100": f.fat_100, "sat_fat_100": f.sat_fat_100,
+                      "fiber_100": f.fiber_100, "salt_100": f.salt_100
+                    } | tojson }})'>
+              <i class="bi bi-pencil"></i>
+            </button>
+            <form method="post" action="/nutrition/foods/{{ f.id }}/delete" class="d-inline mb-0"
+                  onsubmit="return confirm('Eliminare {{ f.name }}?')">
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Elimina">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="n-card text-center py-5">
+  <div style="font-size:2rem">🏷️</div>
+  <div class="text-secondary mt-2" style="font-size:.85rem">
+    Nessun alimento nel catalogo{% if q %} per la ricerca "{{ q }}"{% endif %}.<br>
+    Crea i tuoi alimenti con i valori per 100g — l'AI può stimarli per te.
+  </div>
+  <button class="btn btn-sm btn-primary mt-3" onclick="openFoodModal()">
+    <i class="bi bi-plus-lg me-1"></i>Nuovo alimento
+  </button>
+</div>
+{% endif %}
+
+{# ── Modal crea/modifica ────────────────────────────────────────────────────── #}
+<div class="modal fade" id="foodModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="background:#1e293b;border:1px solid rgba(255,255,255,.1)">
+      <form method="post" action="/nutrition/foods/save">
+        <div class="modal-header" style="border-color:rgba(255,255,255,.08)">
+          <h6 class="modal-title text-white" id="foodModalTitle">Nuovo alimento</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="food_id" id="f_id">
+          <input type="hidden" name="ai_estimated" id="f_ai" value="">
+          <div class="row g-2">
+            <div class="col-7">
+              <label class="form-label text-secondary small">Nome *</label>
+              <input type="text" name="name" id="f_name" class="form-control form-control-sm inp" required>
+            </div>
+            <div class="col-5">
+              <label class="form-label text-secondary small">Marca</label>
+              <input type="text" name="brand" id="f_brand" class="form-control form-control-sm inp">
+            </div>
+            <div class="col-6">
+              <label class="form-label text-secondary small">Categoria</label>
+              <select name="category" id="f_category" class="form-select form-select-sm inp">
+                {% for cid, clbl in categories %}
+                <option value="{{ cid }}">{{ clbl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 d-flex align-items-end">
+              <button type="button" class="btn btn-sm btn-outline-info w-100" id="aiEstimateBtn"
+                      onclick="aiEstimate()">
+                <i class="bi bi-magic me-1"></i>Stima valori con AI
+              </button>
+            </div>
+          </div>
+          <hr style="border-color:rgba(255,255,255,.08)">
+          <div class="text-secondary mb-2" style="font-size:.72rem">Valori per 100 g</div>
+          <div class="row g-2">
+            <div class="col-3">
+              <label class="form-label text-secondary small">kcal *</label>
+              <input type="number" name="kcal_100" id="f_kcal" class="form-control form-control-sm inp" step="0.1" required>
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">Proteine</label>
+              <input type="number" name="protein_100" id="f_prot" class="form-control form-control-sm inp" step="0.1" value="0">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">Carboidrati</label>
+              <input type="number" name="carbs_100" id="f_carb" class="form-control form-control-sm inp" step="0.1" value="0">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">Grassi</label>
+              <input type="number" name="fat_100" id="f_fat" class="form-control form-control-sm inp" step="0.1" value="0">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">di cui zuccheri</label>
+              <input type="number" name="sugars_100" id="f_sug" class="form-control form-control-sm inp" step="0.1">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">di cui saturi</label>
+              <input type="number" name="sat_fat_100" id="f_sat" class="form-control form-control-sm inp" step="0.1">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">Fibre</label>
+              <input type="number" name="fiber_100" id="f_fib" class="form-control form-control-sm inp" step="0.1">
+            </div>
+            <div class="col-3">
+              <label class="form-label text-secondary small">Sale</label>
+              <input type="number" name="salt_100" id="f_salt" class="form-control form-control-sm inp" step="0.01">
+            </div>
+          </div>
+          <div id="aiError" class="text-danger mt-2 d-none" style="font-size:.72rem"></div>
+        </div>
+        <div class="modal-footer" style="border-color:rgba(255,255,255,.08)">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="submit" class="btn btn-sm btn-primary">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const foodModal = new bootstrap.Modal(document.getElementById('foodModal'));
+
+function openFoodModal(data) {
+  const set = (id, v) => document.getElementById(id).value = (v ?? '');
+  document.getElementById('foodModalTitle').textContent = data ? 'Modifica alimento' : 'Nuovo alimento';
+  set('f_id', data?.id); set('f_name', data?.name); set('f_brand', data?.brand);
+  document.getElementById('f_category').value = data?.category || 'altro';
+  set('f_kcal', data?.kcal_100); set('f_prot', data?.protein_100 ?? 0);
+  set('f_carb', data?.carbs_100 ?? 0); set('f_fat', data?.fat_100 ?? 0);
+  set('f_sug', data?.sugars_100); set('f_sat', data?.sat_fat_100);
+  set('f_fib', data?.fiber_100); set('f_salt', data?.salt_100);
+  document.getElementById('f_ai').value = '';
+  document.getElementById('aiError').classList.add('d-none');
+  foodModal.show();
+}
+
+async function aiEstimate() {
+  const name = document.getElementById('f_name').value.trim();
+  const errEl = document.getElementById('aiError');
+  errEl.classList.add('d-none');
+  if (!name) { errEl.textContent = 'Inserisci prima il nome dell\'alimento.'; errEl.classList.remove('d-none'); return; }
+  const btn = document.getElementById('aiEstimateBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Stimo…';
+  try {
+    const body = new URLSearchParams({ name, brand: document.getElementById('f_brand').value });
+    const r = await fetch('/nutrition/foods/ai-estimate', { method: 'POST', body });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Errore');
+    const v = j.values;
+    const set = (id, val) => document.getElementById(id).value = (val ?? '');
+    set('f_kcal', v.kcal_100); set('f_prot', v.protein_100); set('f_carb', v.carbs_100);
+    set('f_fat', v.fat_100); set('f_sug', v.sugars_100); set('f_sat', v.sat_fat_100);
+    set('f_fib', v.fiber_100); set('f_salt', v.salt_100);
+    document.getElementById('f_ai').value = 'on';
+  } catch (e) {
+    errEl.textContent = 'Stima AI non riuscita: ' + e.message;
+    errEl.classList.remove('d-none');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-magic me-1"></i>Stima valori con AI';
+  }
+}
+</script>
+{% endblock %}

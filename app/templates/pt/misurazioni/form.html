@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if misurazione else 'Nuova' }} Misurazione – {{ cliente.nome_completo }} – IronMan{% endblock %}
+{% block page_title %}{{ 'Modifica' if misurazione else 'Nuova' }} misurazione – {{ cliente.nome_completo }}{% endblock %}
+
+{% block content %}
+<form method="post">
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-calendar3 me-2"></i>Data</div>
+    <div class="card-body">
+      <div class="col-md-4">
+        <label class="form-label text-secondary small">Data misurazione *</label>
+        <input type="date" name="data" class="form-control bg-dark text-white border-secondary"
+               value="{{ misurazione.data if misurazione else '' }}" required>
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-rulers me-2"></i>Composizione corporea</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for fname, label in [
+          ('peso_kg','Peso (kg)'),('altezza_cm','Altezza (cm)'),
+          ('perc_grasso','% Grasso'),('massa_magra_kg','Massa magra (kg)'),
+          ('massa_grassa_kg','Massa grassa (kg)'),('acqua_perc','% Acqua'),
+        ] %}
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" step="0.1" name="{{ fname }}"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ (misurazione|attr(fname))|round(1) if misurazione and misurazione|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-body-text me-2"></i>Misure antropometriche (cm)</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for fname, label in [
+          ('vita_cm','Vita'),('fianchi_cm','Fianchi'),('torace_cm','Torace'),('spalle_cm','Spalle'),
+          ('braccio_dx_cm','Braccio DX'),('braccio_sx_cm','Braccio SX'),
+          ('coscia_dx_cm','Coscia DX'),('coscia_sx_cm','Coscia SX'),
+          ('polpaccio_dx_cm','Polpaccio DX'),('polpaccio_sx_cm','Polpaccio SX'),
+        ] %}
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" step="0.1" name="{{ fname }}"
+                 class="form-control bg-dark text-white border-secondary"
+                 value="{{ (misurazione|attr(fname))|round(1) if misurazione and misurazione|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-heart-pulse me-2"></i>Parametri vitali</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Pressione sistolica (mmHg)</label>
+          <input type="number" name="pressione_sistolica" class="form-control bg-dark text-white border-secondary"
+                 value="{{ misurazione.pressione_sistolica if misurazione and misurazione.pressione_sistolica else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Pressione diastolica (mmHg)</label>
+          <input type="number" name="pressione_diastolica" class="form-control bg-dark text-white border-secondary"
+                 value="{{ misurazione.pressione_diastolica if misurazione and misurazione.pressione_diastolica else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label text-secondary small">Freq. cardiaca a riposo (bpm)</label>
+          <input type="number" name="frequenza_cardiaca" class="form-control bg-dark text-white border-secondary"
+                 value="{{ misurazione.frequenza_cardiaca if misurazione and misurazione.frequenza_cardiaca else '' }}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary"><i class="bi bi-egg-fried me-2"></i>Macros giornalieri</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for fname, label in [('kcal_giornaliere','Kcal'),('proteine_g','Proteine (g)'),('carboidrati_g','Carboidrati (g)'),('grassi_g','Grassi (g)')] %}
+        <div class="col-md-3">
+          <label class="form-label text-secondary small">{{ label }}</label>
+          <input type="number" name="{{ fname }}" class="form-control bg-dark text-white border-secondary"
+                 value="{{ misurazione|attr(fname) if misurazione and misurazione|attr(fname) is not none else '' }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-body">
+      <label class="form-label text-secondary small">Note</label>
+      <textarea name="note" rows="2" class="form-control bg-dark text-white border-secondary">{{ misurazione.note if misurazione and misurazione.note else '' }}</textarea>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-check-lg me-1"></i>{{ 'Aggiorna' if misurazione else 'Salva misurazione' }}
+    </button>
+    <a href="/pt/misurazioni/{{ cliente.id }}" class="btn btn-outline-secondary">Annulla</a>
+  </div>
+</form>
+{% endblock %}

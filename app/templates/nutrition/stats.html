@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Statistiche Nutrizione – IronMan Training Manager{% endblock %}
+{% block page_title %}Statistiche Nutrizione{% endblock %}
+
+{% block top_actions %}
+<a href="/nutrition/" class="btn btn-sm btn-outline-secondary">
+  <i class="bi bi-arrow-left me-1"></i>Registro pasti
+</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.n-card { background:#1e293b;border-radius:12px;border:1px solid rgba(255,255,255,.07);padding:1rem; }
+.stat-val { font-size:1.6rem;font-weight:800;line-height:1.1; }
+.stat-lbl { font-size:.72rem;color:#6b7280; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Selettore periodo ──────────────────────────────────────────────────────── #}
+<div class="d-flex gap-2 mb-4">
+  {% for d in [7, 14, 30, 90] %}
+  <a href="/nutrition/stats?days={{ d }}"
+     class="btn btn-sm {% if days == d %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+    {{ d }}gg
+  </a>
+  {% endfor %}
+  <span class="text-secondary align-self-center ms-2" style="font-size:.8rem">
+    {{ n_days }} giorni con dati negli ultimi {{ days }}
+  </span>
+</div>
+
+{% if n_days == 0 %}
+<div class="n-card text-center py-5">
+  <div style="font-size:2rem">📊</div>
+  <div class="text-secondary mt-2">Nessun pasto registrato nel periodo.
+    <a href="/nutrition/" class="text-info">Inizia dal registro pasti</a>.
+  </div>
+</div>
+{% else %}
+
+{# ── KPI medi ───────────────────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="n-card text-center">
+      <div class="stat-val text-white">{{ avg.kcal }}</div>
+      <div class="stat-lbl">kcal medie/giorno{% if targets.kcal %} (target {{ targets.kcal }}){% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="n-card text-center">
+      <div class="stat-val" style="color:#ef4444">{{ avg.protein_g }}g</div>
+      <div class="stat-lbl">proteine medie{% if targets.protein_g %} (target {{ targets.protein_g }}g){% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="n-card text-center">
+      <div class="stat-val" style="color:#f59e0b">{{ avg.carbs_g }}g</div>
+      <div class="stat-lbl">carboidrati medi{% if targets.carbs_g %} (target {{ targets.carbs_g }}g){% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="n-card text-center">
+      {% if adherence is not none %}
+      <div class="stat-val" style="color:{% if adherence >= 70 %}#10b981{% elif adherence >= 40 %}#f59e0b{% else %}#ef4444{% endif %}">{{ adherence }}%</div>
+      <div class="stat-lbl">aderenza al target kcal (±10%)</div>
+      {% else %}
+      <div class="stat-val text-secondary">—</div>
+      <div class="stat-lbl">aderenza (target non impostato)</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ── Grafico kcal + peso ────────────────────────────────────────────────────── #}
+<div class="n-card mb-4">
+  <div class="text-white fw-semibold mb-2" style="font-size:.9rem">
+    <i class="bi bi-fire text-danger me-1"></i>Calorie giornaliere vs target — con peso corporeo
+  </div>
+  <div id="kcal-chart" style="height:280px"></div>
+</div>
+
+{# ── Grafico macros ─────────────────────────────────────────────────────────── #}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="n-card">
+      <div class="text-white fw-semibold mb-2" style="font-size:.9rem">
+        <i class="bi bi-stack text-warning me-1"></i>Macronutrienti giornalieri (g)
+      </div>
+      <div id="macro-chart" style="height:260px"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="n-card">
+      <div class="text-white fw-semibold mb-2" style="font-size:.9rem">
+        <i class="bi bi-pie-chart text-info me-1"></i>Ripartizione media
+      </div>
+      <div id="pie-chart" style="height:260px"></div>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if n_days > 0 %}
+<script>
+const D = {{ chart_json | safe }};
+const layoutBase = {
+  paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+  font:{color:'#9ca3af',size:10},
+  xaxis:{gridcolor:'rgba(255,255,255,.05)'},
+  margin:{l:45,r:45,t:10,b:40},
+};
+
+// Kcal + peso
+const kcalTraces = [
+  {name:'Kcal', type:'bar', x:D.dates, y:D.kcal, marker:{color:'rgba(239,68,68,.55)'}},
+];
+if (D.target_kcal) {
+  kcalTraces.push({name:'Target', type:'scatter', mode:'lines', x:D.dates,
+    y:D.dates.map(()=>D.target_kcal), line:{color:'#10b981',width:2,dash:'dash'}});
+}
+if (D.weight.length) {
+  kcalTraces.push({name:'Peso (kg)', type:'scatter', mode:'lines+markers',
+    x:D.w_dates, y:D.weight, yaxis:'y2', line:{color:'#a78bfa',width:2}, marker:{size:5}});
+}
+Plotly.newPlot('kcal-chart', kcalTraces, {...layoutBase,
+  legend:{bgcolor:'transparent',orientation:'h'},
+  yaxis:{gridcolor:'rgba(255,255,255,.05)',title:'kcal'},
+  yaxis2:{overlaying:'y',side:'right',title:'kg',showgrid:false,tickfont:{color:'#a78bfa'}},
+  height:280,
+}, {responsive:true,displayModeBar:false});
+
+// Macros stacked
+Plotly.newPlot('macro-chart', [
+  {name:'Proteine', type:'bar', x:D.dates, y:D.protein, marker:{color:'#ef4444'}},
+  {name:'Carboidrati', type:'bar', x:D.dates, y:D.carbs, marker:{color:'#f59e0b'}},
+  {name:'Grassi', type:'bar', x:D.dates, y:D.fat, marker:{color:'#8b5cf6'}},
+], {...layoutBase, barmode:'stack',
+  legend:{bgcolor:'transparent',orientation:'h'},
+  yaxis:{gridcolor:'rgba(255,255,255,.05)',title:'grammi'},
+  height:260,
+}, {responsive:true,displayModeBar:false});
+
+// Pie ripartizione kcal media (P×4, C×4, G×9)
+const pAvg = D.protein.reduce((a,b)=>a+b,0)/D.protein.length * 4;
+const cAvg = D.carbs.reduce((a,b)=>a+b,0)/D.carbs.length * 4;
+const fAvg = D.fat.reduce((a,b)=>a+b,0)/D.fat.length * 9;
+Plotly.newPlot('pie-chart', [{
+  type:'pie', hole:.55,
+  labels:['Proteine','Carboidrati','Grassi'],
+  values:[pAvg, cAvg, fAvg],
+  marker:{colors:['#ef4444','#f59e0b','#8b5cf6']},
+  textinfo:'label+percent', textfont:{color:'#e5e7eb',size:11},
+}], {paper_bgcolor:'transparent', font:{color:'#9ca3af',size:10},
+  showlegend:false, margin:{l:10,r:10,t:10,b:10}, height:260,
+}, {responsive:true,displayModeBar:false});
+</script>
+{% endif %}
+{% endblock %}

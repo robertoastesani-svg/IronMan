@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Import CSV Garmin – IronMan Training Manager{% endblock %}
+{% block page_title %}Import CSV Garmin Connect{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+
+    {# ── Risultato importazione ──────────────────────────────────────────── #}
+    {% if result %}
+    <div class="card mb-4"
+         style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+      <div class="card-body">
+        <h5 class="text-white mb-3">
+          <i class="bi bi-check-circle-fill text-success me-2"></i>Importazione completata
+        </h5>
+        <div class="row text-center g-3 mb-3">
+          <div class="col">
+            <div style="font-size:1.8rem;font-weight:700;color:#9ca3af">{{ result.total_rows }}</div>
+            <div class="text-secondary" style="font-size:.8rem">Righe totali</div>
+          </div>
+          <div class="col">
+            <div style="font-size:1.8rem;font-weight:700;color:#10b981">{{ result.imported }}</div>
+            <div class="text-secondary" style="font-size:.8rem">Importate</div>
+          </div>
+          <div class="col">
+            <div style="font-size:1.8rem;font-weight:700;color:#f59e0b">{{ result.skipped }}</div>
+            <div class="text-secondary" style="font-size:.8rem">Saltate</div>
+          </div>
+        </div>
+
+        {% if result.errors %}
+        <details class="mt-2">
+          <summary class="text-warning" style="cursor:pointer;font-size:.85rem">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            {{ result.errors|length }} avvisi / errori
+          </summary>
+          <ul class="mt-2 mb-0" style="font-size:.78rem;color:#9ca3af">
+            {% for err in result.errors %}
+            <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+
+        {% if unplanned_plan_id %}
+        <div class="alert alert-warning d-flex align-items-center gap-3 py-2 mt-3"
+             style="font-size:.85rem;border-radius:8px">
+          <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0"></i>
+          <div class="flex-grow-1">
+            <strong>Attività non pianificata.</strong>
+            Il coach può adattare il piano tenendo conto di questa sessione.
+          </div>
+          <a href="/ai/plan"
+             class="btn btn-sm btn-warning text-dark fw-semibold flex-shrink-0"
+             onclick="sessionStorage.setItem('openAdapt','{{ unplanned_plan_id }}')">
+            <i class="bi bi-arrow-repeat me-1"></i>Adatta
+          </a>
+        </div>
+        {% endif %}
+
+        <div class="mt-3 d-flex gap-2">
+          <a href="/activities" class="btn btn-primary btn-sm">
+            <i class="bi bi-list-ul me-1"></i>Vedi tutte le attività
+          </a>
+          <a href="/" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# ── Form upload ─────────────────────────────────────────────────────── #}
+    <div class="card"
+         style="background:#1e293b;border:1px solid rgba(255,255,255,.07);border-radius:12px">
+      <div class="card-body">
+        <h5 class="text-white mb-1">
+          <i class="bi bi-cloud-upload me-2"></i>Carica file CSV
+        </h5>
+        <p class="text-secondary mb-4" style="font-size:.85rem">
+          Esporta le attività da Garmin Connect → <em>Attività → Esporta CSV</em>
+          e carica il file qui. Il sistema calcola automaticamente il TSS.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" id="upload-form">
+          <div class="mb-3">
+            <label class="form-label text-secondary">File CSV Garmin</label>
+            <input type="file" name="file" accept=".csv" required
+                   class="form-control"
+                   style="background:#0f172a;border-color:rgba(255,255,255,.15);color:#fff"/>
+            <div class="form-text">Formato: export Garmin Connect (.csv) · Max 5 MB</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100" id="upload-btn">
+            <i class="bi bi-upload me-2"></i>Importa attività
+          </button>
+        </form>
+
+        {# ── Colonne supportate ──────────────────────────────────────────── #}
+        <hr style="border-color:rgba(255,255,255,.08)"/>
+        <details>
+          <summary class="text-secondary" style="cursor:pointer;font-size:.82rem">
+            Colonne CSV supportate
+          </summary>
+          <div class="mt-2" style="font-size:.78rem;color:#6b7280;column-count:2">
+            <div>• Activity Type</div><div>• Date</div>
+            <div>• Title</div><div>• Distance (km)</div>
+            <div>• Time (HH:MM:SS)</div><div>• Calories</div>
+            <div>• Avg HR / Max HR</div><div>• Avg Pace</div>
+            <div>• Elev Gain / Loss</div><div>• Avg Power</div>
+            <div>• Normalized Power (NP)</div><div>• Training Stress Score®</div>
+            <div>• Aerobic TE</div><div>• Avg Run/Bike Cadence</div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    {# ── Guida TSS automatico ─────────────────────────────────────────────── #}
+    <div class="card mt-4"
+         style="background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);border-radius:12px">
+      <div class="card-body">
+        <h6 class="text-info mb-2">
+          <i class="bi bi-info-circle me-1"></i>Come viene calcolato il TSS
+        </h6>
+        <div style="font-size:.8rem;color:#9ca3af">
+          <p class="mb-1"><strong class="text-white">Ciclismo (FTP)</strong> → TSS Coggan:
+          <code>(s × NP × IF) / (FTP × 3600) × 100</code></p>
+          <p class="mb-1"><strong class="text-white">Corsa (passo soglia)</strong> → rTSS:
+          <code>(s × IF²) / 3600 × 100</code></p>
+          <p class="mb-0"><strong class="text-white">Tutti gli sport (LTHR)</strong> → TRIMP Banister normalizzato.
+          Imposta i tuoi parametri in <a href="/users/profile">Profilo atleta</a>.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('upload-form').addEventListener('submit', function() {
+  const btn = document.getElementById('upload-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Importazione in corso...';
+});
+</script>
+{% endblock %}
