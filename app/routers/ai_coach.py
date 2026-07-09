@@ -116,7 +116,7 @@ async def ai_chat_page(
             "week_tss": week_tss,
             "has_plan": active_plan is not None,
             "plan_name": active_plan.name if active_plan else None,
-            "api_configured": bool(settings.anthropic_api_key),
+            "api_configured": settings.ai_provider == "ollama" or bool(settings.anthropic_api_key),
         },
     )
 
@@ -132,7 +132,7 @@ async def ai_chat_stream_endpoint(
     """
     Riceve JSON {message, history} e restituisce stream SSE con la risposta di Claude.
     """
-    if not settings.anthropic_api_key:
+    if settings.ai_provider == "anthropic" and not settings.anthropic_api_key:
         async def err():
             yield f"data: {json.dumps({'type':'error','content':'ANTHROPIC_API_KEY non configurata'})}\n\n"
         return StreamingResponse(err(), media_type="text/event-stream")
@@ -222,7 +222,7 @@ async def ai_today(
             "week_tss": week_tss,
             "prefill_message": "Cosa devo fare oggi?",
             "today_recommendation": recommendation,
-            "api_configured": bool(settings.anthropic_api_key),
+            "api_configured": settings.ai_provider == "ollama" or bool(settings.anthropic_api_key),
         },
     )
 
@@ -360,7 +360,7 @@ async def ai_plan_view(
             "current_ctl": current_ctl,
             "today": date.today(),
             "sports": sorted(_SPORTS),
-            "api_configured": bool(settings.anthropic_api_key),
+            "api_configured": settings.ai_provider == "ollama" or bool(settings.anthropic_api_key),
             "error": error,
             "event_types": _EVENT_TYPES,
         },
@@ -379,7 +379,7 @@ async def ai_plan_generate(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> HTMLResponse:
-    if not settings.anthropic_api_key:
+    if settings.ai_provider == "anthropic" and not settings.anthropic_api_key:
         return RedirectResponse("/ai/plan?error=api_key", status_code=status.HTTP_303_SEE_OTHER)
 
     race_date_obj = date.fromisoformat(race_date)
@@ -653,7 +653,7 @@ async def ai_plan_command_preview(
     current_user: User = Depends(get_current_user),
 ) -> JSONResponse:
     """Traduce l'istruzione in operazioni proposte (senza applicarle)."""
-    if not settings.anthropic_api_key:
+    if settings.ai_provider == "anthropic" and not settings.anthropic_api_key:
         return JSONResponse({"error": "ANTHROPIC_API_KEY non configurata"}, status_code=400)
 
     body = await request.json()

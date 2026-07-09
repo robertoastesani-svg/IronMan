@@ -47,10 +47,17 @@ class Settings(BaseSettings):
     session_cookie_name: str = "ironman_session"
     session_max_age_days: int = 30
 
-    # ── AI Coach (Anthropic Claude) ────────────────────────────────────────────
+    # ── AI Provider ───────────────────────────────────────────────────────────
+    ai_provider: str = "ollama"                  # "ollama" (gratuito) o "anthropic"
+
+    # Ollama (locale, gratuito – default)
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1:8b"
+
+    # Anthropic Claude (a pagamento, richiede API key)
     anthropic_api_key: str = ""
-    ai_coach_model: str = "claude-opus-4-8"      # per chat e analisi
-    ai_plan_model: str = "claude-opus-4-8"       # per generazione piano
+    ai_coach_model: str = "claude-opus-4-8"
+    ai_plan_model: str = "claude-opus-4-8"
 
     @property
     def is_development(self) -> bool:

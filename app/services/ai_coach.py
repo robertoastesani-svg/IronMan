@@ -1,5 +1,8 @@
 """
-IRON Coach – Servizio AI powered by Anthropic Claude.
+IRON Coach – Servizio AI per allenamento e coaching.
+
+Supporta Anthropic Claude (a pagamento) e Ollama (gratuito, locale).
+Il provider si configura in .env con AI_PROVIDER=ollama|anthropic.
 
 Funzionalità:
   - build_athlete_context()   → system prompt ricco con dati PMC e attività
@@ -14,11 +17,10 @@ import math
 from datetime import date, timedelta
 from typing import Any, AsyncGenerator
 
-import anthropic
-
 from app.config import settings
 from app.models.activity import Activity
 from app.models.user import User
+from app.services.ai_provider import ai_complete, ai_stream as _ai_stream
 from app.services.muscles import MUSCLE_GROUPS
 
 logger = logging.getLogger(__name__)
@@ -126,10 +128,6 @@ _PLAN_JSON_SCHEMA = """
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
-
-def _get_client() -> anthropic.AsyncAnthropic:
-    return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-
 
 def _format_pace(sec_per_km: int | None) -> str:
     if not sec_per_km:
@@ -312,22 +310,15 @@ async def chat_stream(
     max_tokens: int = 2048,
 ) -> AsyncGenerator[str, None]:
     """
-    Generatore async che produce eventi SSE dal flusso di testo di Claude.
+    Generatore async che produce eventi SSE dal flusso di testo AI.
     Formato: `data: <json>\n\n`
     """
-    client = _get_client()
     try:
-        async with client.messages.stream(
-            model=settings.ai_coach_model,
-            max_tokens=max_tokens,
-            system=system_prompt,
-            messages=messages,
-        ) as stream:
-            async for text in stream.text_stream:
-                yield f"data: {json.dumps({'type': 'text', 'content': text})}\n\n"
+        async for text in _ai_stream(messages, system=system_prompt, max_tokens=max_tokens):
+            yield f"data: {json.dumps({'type': 'text', 'content': text})}\n\n"
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
-    except anthropic.APIError as e:
-        logger.error("Errore Anthropic API: %s", e)
+    except Exception as e:
+        logger.error("Errore AI stream: %s", e)
         yield f"data: {json.dumps({'type': 'error', 'content': str(e)})}\n\n"
 
 
@@ -425,19 +416,18 @@ nuoto → primari dorsali, deltoidi, pettorali). Usa esattamente queste chiavi.
 RISPOSTA: Solo JSON valido (nessun altro testo, nessun markdown):
 {_PLAN_JSON_SCHEMA}"""
 
-    client = _get_client()
-    # Piani compatti usano meno token; piani dettagliati (≤20 settimane) possono andare oltre
     max_tok = 32000 if compact else 16000
+    plan_model = settings.ai_plan_model if settings.ai_provider == "anthropic" else None
     try:
-        response = await client.messages.create(
-            model=settings.ai_plan_model,
+        response = await ai_complete(
+            [{"role": "user", "content": prompt}],
             max_tokens=max_tok,
-            messages=[{"role": "user", "content": prompt}],
+            model=plan_model,
+            json_mode=True,
         )
-        raw = response.content[0].text.strip()
+        raw = response.text.strip()
         logger.debug("Risposta piano raw (primi 200 char): %s", raw[:200])
 
-        # Rimuovi eventuali markdown code fences
         if raw.startswith("```"):
             lines = raw.split("\n", 1)
             raw = lines[1] if len(lines) > 1 else ""
@@ -455,11 +445,8 @@ RISPOSTA: Solo JSON valido (nessun altro testo, nessun markdown):
         return plan_data
 
     except json.JSONDecodeError as e:
-        logger.error("JSON non valido (primi 500 char): %s…", raw[:500])
+        logger.error("JSON non valido (primi 500 char): %s...", raw[:500])
         raise ValueError(f"Il modello ha restituito JSON non valido: {e}") from e
-    except anthropic.APIError as e:
-        logger.error("Errore API Anthropic durante generazione piano: %s", e)
-        raise
 
 
 # ── Analisi attività ──────────────────────────────────────────────────────────
@@ -502,14 +489,12 @@ Fornisci:
 4. **Recupero** – Quante ore prima del prossimo allenamento intenso
 5. **Prossimo step** – Cosa fare nella sessione successiva dello stesso sport"""
 
-    client = _get_client()
-    response = await client.messages.create(
-        model=settings.ai_coach_model,
-        max_tokens=1000,
+    response = await ai_complete(
+        [{"role": "user", "content": prompt}],
         system=context,
-        messages=[{"role": "user", "content": prompt}],
+        max_tokens=1000,
     )
-    return response.content[0].text
+    return response.text
 
 
 # ── Adattamento piano attivo ─────────────────────────────────────────────────
@@ -620,14 +605,13 @@ REGOLE DI ADATTAMENTO:
 RISPOSTA: Solo JSON valido, nessun testo aggiuntivo:
 {_ADAPT_JSON_SCHEMA}"""
 
-    client = _get_client()
     try:
-        response = await client.messages.create(
-            model=settings.ai_plan_model,
+        response = await ai_complete(
+            [{"role": "user", "content": prompt}],
             max_tokens=4000,
-            messages=[{"role": "user", "content": prompt}],
+            json_mode=True,
         )
-        raw = response.content[0].text.strip()
+        raw = response.text.strip()
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1]
         if raw.endswith("```"):
@@ -640,9 +624,6 @@ RISPOSTA: Solo JSON valido, nessun testo aggiuntivo:
     except json.JSONDecodeError as e:
         logger.error("JSON non valido nell'adattamento piano: %s", e)
         raise ValueError(f"Il modello ha restituito JSON non valido: {e}") from e
-    except anthropic.APIError as e:
-        logger.error("Errore API Anthropic durante adattamento piano: %s", e)
-        raise
 
 
 # ── Editor piano a comandi in linguaggio naturale ────────────────────────────
@@ -767,24 +748,20 @@ REGOLE
 RISPOSTA: solo JSON valido, nessun testo aggiuntivo:
 {_COMMAND_JSON_SCHEMA}"""
 
-    client = _get_client()
     try:
-        response = await client.messages.create(
-            model=settings.ai_plan_model,
-            # Le schede esercizi complete producono JSON voluminosi: serve margine.
+        response = await ai_complete(
+            [{"role": "user", "content": prompt}],
             max_tokens=16000,
-            messages=[{"role": "user", "content": prompt}],
+            json_mode=True,
         )
-        # Se la risposta è stata troncata, il JSON è incompleto: meglio un messaggio
-        # chiaro che un criptico "Unterminated string".
         if response.stop_reason == "max_tokens":
             raise ValueError(
-                "La richiesta genera troppe schede in una volta e la risposta è stata "
-                "troncata. Riprova con un comando più mirato: p.es. una settimana o "
+                "La richiesta genera troppe schede in una volta e la risposta e' stata "
+                "troncata. Riprova con un comando piu' mirato: p.es. una settimana o "
                 "poche sessioni per volta (\"completa gli esercizi delle sessioni forza "
                 "della settimana 1\")."
             )
-        raw = response.content[0].text.strip()
+        raw = response.text.strip()
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1]
         if raw.endswith("```"):
@@ -795,9 +772,6 @@ RISPOSTA: solo JSON valido, nessun testo aggiuntivo:
     except json.JSONDecodeError as e:
         logger.error("JSON non valido in plan_command: %s", e)
         raise ValueError(f"Il modello ha restituito JSON non valido: {e}") from e
-    except anthropic.APIError as e:
-        logger.error("Errore API Anthropic durante plan_command: %s", e)
-        raise
 
 
 # ── Suggerimento esercizi in libreria ────────────────────────────────────────
@@ -846,14 +820,13 @@ ISTRUZIONI:
 RISPOSTA: Solo JSON valido (array), nessun testo aggiuntivo:
 {_EXERCISE_JSON_SCHEMA}"""
 
-    client = _get_client()
     try:
-        response = await client.messages.create(
-            model=settings.ai_plan_model,
+        response = await ai_complete(
+            [{"role": "user", "content": prompt}],
             max_tokens=4000,
-            messages=[{"role": "user", "content": prompt}],
+            json_mode=True,
         )
-        raw = response.content[0].text.strip()
+        raw = response.text.strip()
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1]
         if raw.endswith("```"):
@@ -862,9 +835,6 @@ RISPOSTA: Solo JSON valido (array), nessun testo aggiuntivo:
     except json.JSONDecodeError as e:
         logger.error("JSON non valido suggest_exercises: %s", e)
         raise ValueError(f"Risposta AI non valida: {e}") from e
-    except anthropic.APIError as e:
-        logger.error("Errore API suggest_exercises: %s", e)
-        raise
 
 
 # ── Raccomandazione giornaliera ───────────────────────────────────────────────
@@ -891,11 +861,9 @@ async def daily_recommendation(
         "Considera il mio TSB e le sessioni degli ultimi giorni."
     )
 
-    client = _get_client()
-    response = await client.messages.create(
-        model=settings.ai_coach_model,
-        max_tokens=800,
+    response = await ai_complete(
+        [{"role": "user", "content": prompt}],
         system=context,
-        messages=[{"role": "user", "content": prompt}],
+        max_tokens=800,
     )
-    return response.content[0].text
+    return response.text

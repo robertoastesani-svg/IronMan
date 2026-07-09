@@ -22,13 +22,13 @@ import logging
 from datetime import date
 from typing import Any, Optional
 
-import anthropic
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.activity import Activity
 from app.models.daily_log import DailyLog
+from app.services.ai_provider import ai_complete
 from app.models.training_plan import PlannedWorkout, TrainingPlan
 from app.models.user import User
 
@@ -289,8 +289,6 @@ def _parse_ai_json(text: str) -> Any:
 
 async def estimate_meal_macros(description: str) -> list[dict[str, Any]]:
     """Stima kcal e macros completi da descrizione libera del pasto via Claude."""
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-
     prompt = f"""Sei un nutrizionista. Analizza questa descrizione di un pasto e stima
 i valori nutrizionali di OGNI alimento/piatto menzionato.
 
@@ -306,12 +304,12 @@ Regole:
 Schema:
 {_MEAL_JSON_SCHEMA}"""
 
-    resp = await client.messages.create(
-        model=settings.ai_coach_model,
+    resp = await ai_complete(
+        [{"role": "user", "content": prompt}],
         max_tokens=2500,
-        messages=[{"role": "user", "content": prompt}],
+        json_mode=True,
     )
-    items = _parse_ai_json(resp.content[0].text)
+    items = _parse_ai_json(resp.text)
     if not isinstance(items, list):
         raise ValueError("Risposta AI non è una lista")
 
@@ -334,20 +332,18 @@ Schema:
 
 async def estimate_food_values(name: str, brand: str = "") -> dict[str, Any]:
     """Stima i valori per 100g di un alimento via Claude (per il catalogo)."""
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-
     prompt = f"""Sei un nutrizionista. Fornisci i valori nutrizionali PER 100 GRAMMI di:
 "{name}"{f' (marca: {brand})' if brand else ''}
 
 Usa tabelle nutrizionali standard (CREA/USDA). Rispondi SOLO con JSON valido:
 {_FOOD_JSON_SCHEMA}"""
 
-    resp = await client.messages.create(
-        model=settings.ai_coach_model,
+    resp = await ai_complete(
+        [{"role": "user", "content": prompt}],
         max_tokens=500,
-        messages=[{"role": "user", "content": prompt}],
+        json_mode=True,
     )
-    data = _parse_ai_json(resp.content[0].text)
+    data = _parse_ai_json(resp.text)
     if not isinstance(data, dict):
         raise ValueError("Risposta AI non è un oggetto")
     return {
